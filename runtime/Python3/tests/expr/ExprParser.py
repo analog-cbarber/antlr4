@@ -1,12 +1,10 @@
 # Generated from Expr.g4 by ANTLR 4.13.1
+#  with some modifications to fix type checkers (to be fixed in template later)
 # encoding: utf-8
 from antlr4 import *
 from io import StringIO
 import sys
-if sys.version_info[1] > 5:
-	from typing import TextIO
-else:
-	from typing.io import TextIO
+from typing import TextIO
 
 def serializedATN():
     return [

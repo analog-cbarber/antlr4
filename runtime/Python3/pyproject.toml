@@ -115,7 +115,6 @@ ignore = [
     "UP031", # use f-strings
     "UP032", # use f-strings for format calls
     "UP035", # import Callable from collections.abc
-    "UP036", # outdated python version checks
 ]
 preview = true
 explicit-preview-rules = true # only preview explicitly selected rules (E.g. CPY001)
