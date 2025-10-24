@@ -150,6 +150,19 @@ include = [
 exclude = [
 ]
 
+#
+# mypy type checks
+#
+
+[tool.pixi.tasks.mypy]
+description = "Run mypy type checker"
+cmd = "mypy src tests"
+
+[tool.mypy]
+namespace_packages = true
+explicit_package_bases = true
+mypy_path = ["src", "tests"]
+plugins = []
 
 
 

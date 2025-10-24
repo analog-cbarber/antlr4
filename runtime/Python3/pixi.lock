@@ -131,7 +131,7 @@ packages:
 - pypi: ./
   name: antlr4-python3-runtime
   version: 4.13.2
-  sha256: 1425825e1c1e02a6b890390df58c78b3001633788d0a27c7a0dd7d0b1b4137b9
+  sha256: 04e05935f69d7b68ca4c42a56b15cd1f5c7626dcf809ac0fe4a600a5e95ccb81
   requires_python: '>=3.10'
   editable: true
 - conda: https://conda.anaconda.org/conda-forge/linux-64/bzip2-1.0.8-hda65f42_8.conda
