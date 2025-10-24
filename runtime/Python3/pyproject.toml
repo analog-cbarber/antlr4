@@ -30,4 +30,110 @@ platforms = ["linux-64", "win-64", "osx-arm64"]
 [tool.pixi.pypi-dependencies]
 antlr4-python3-runtime = { path = ".", editable = true }
 
+[tool.pixi.feature.dev.dependencies]
+ruff = ">=0.14.2,<0.15"
+pyright = ">=1.1.406,<2"
+mypy = ">=1.18.2,<2"
+
+[tool.pixi.environments]
+default = ["dev"]
+
 [tool.pixi.tasks]
+
+#
+# ruff lint checks
+#
+
+[tool.pixi.tasks.ruff]
+description = "Run ruff linter"
+cmd = "ruff check"
+
+[tool.pixi.tasks.ruff-concise]
+description = "Run ruff linter with one-line-per-error output"
+cmd = "ruff check --output-format concise"
+
+[tool.ruff]
+src = ["src"]
+line-length = 88
+extend-exclude = [
+    ".pixi", ".venv", "build", "dist", "coverage",
+]
+
+[tool.ruff.lint]
+#select = []  # Select banned imports warning
+extend-select = ["I", "PL", "RUF", "NPY", "EXE", "UP", "FURB", "PERF"]
+# TODO: add "D" (docstrings), "C90" (complexity)
+ignore = [
+    "D105", # missing doc string for dunder methods
+    "D200", # one line doc string
+    "D202", # blank lines after function docstring
+    "D205", # doc on first line
+    "D212", # doc on first line
+    "D410", # blank line after doc section
+    "D411", # blank line before doc section
+    "D412", # no blank lines after section header
+    "D415", # doc title punctuation
+    "PLC0105", # covariant metatype names (use _co, _contra suffixes)
+    "PLR0402", # import aliases
+    "PLR1714", # consider merging multiple comparisons (generated parser code)
+    "PLR2004", # magic value
+    "PLR0913", # too many arguemtns
+    "UP015", # unnecessary mode argument to open
+    "UP034", # extraneous parentheses
+    # Fix these eventually (maybe)
+    "F401", # unused imports
+    "F403", # undefined names from import
+    "F405", # use explicit imports
+    "F821", # undefined name
+    "F841", # unused variables
+    "E402", "PLC0415", # non-top-level imports
+    "E701", # multiple statements on line
+    "E703", # unexpected semicolon
+    "E711", # comparison with None should use is
+    "E713", # use `not in` for membership test negation
+    "E721", # use is for type commparisons and isinstance for instance checks
+    "E741", # avoid variable names that look like digits: l, O, I
+    "PLC0205", # __slots__ should be an iterable (not a single string)
+    "PLE0307", # __str__ not returning string
+    "PLR1722", # use sys.exit
+    "PLR1730", # replace if with stop/start keyword
+    "PLR2044", # line with empty comment
+    "PLR5501", # use elif
+    "PLW2901", # overwriting loop var
+    "RUF005", # consider [*foo, bar] instead of foo + [bar]
+    "RUF013", # drop use of Optional
+    "RUF012", # use ClassVar
+    "RUF021", # add parenthesis
+    "RUF023", # unsorted __slots__
+    "I", # import order
+    "UP004", # no need to inherit from object
+    "UP008", # use super() with no arguments
+    "UP009", # use UTF-8 encoding declaration
+    "UP010", # __future__ import print_function
+    "UP025", # unicode literals in strings
+    "UP028", # yield from
+    "UP031", # use f-strings
+    "UP032", # use f-strings for format calls
+    "UP035", # import Callable from collections.abc
+    "UP036", # outdated python version checks
+]
+preview = true
+explicit-preview-rules = true # only preview explicitly selected rules (E.g. CPY001)
+
+[tool.ruff.lint.pylint]
+#max-locals = 30
+max-branches = 26 # TODO allow fewer branches
+max-statements = 70 # TODO allow fewer statements
+max-positional-args = 3
+max-returns = 8 # TODO allow fewer returns
+#max-args = 12 # includes keyword args
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "D",  # docstring warnings
+    "PLR0912",  # too many branches
+    "PLR0915",  # too many statements
+]
+
+
+
