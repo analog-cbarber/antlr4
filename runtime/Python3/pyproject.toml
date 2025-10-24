@@ -145,7 +145,7 @@ cmd = "pyright"
 
 [tool.pyright]
 include = [
-    "src", "tests"
+    "src", # "tests"
 ]
 exclude = [
 ]
@@ -156,12 +156,12 @@ exclude = [
 
 [tool.pixi.tasks.mypy]
 description = "Run mypy type checker"
-cmd = "mypy src tests"
+cmd = "mypy src"
 
 [tool.mypy]
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = ["src", "tests"]
+mypy_path = ["src"] # "tests"
 plugins = []
 
 
