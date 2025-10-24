@@ -135,5 +135,22 @@ max-returns = 8 # TODO allow fewer returns
     "PLR0915",  # too many statements
 ]
 
+#
+# pyright type checks
+#
+
+[tool.pixi.tasks.pyright]
+description = "Run pyright type checker"
+cmd = "pyright"
+
+[tool.pyright]
+include = [
+    "src", "tests"
+]
+exclude = [
+]
+
+
+
 
 
