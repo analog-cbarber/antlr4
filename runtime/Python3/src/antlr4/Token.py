@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from io import StringIO
-from typing import TYPE_CHECKING, Optional, Any
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from antlr4.InputStream import InputStream
@@ -39,15 +39,15 @@ class Token:
 
     HIDDEN_CHANNEL: int = 1
 
-    source: Optional[tuple[Any, Optional[InputStream]]]
-    type: Optional[int]
-    channel: Optional[int]
-    start: Optional[int]
-    stop: Optional[int]
-    tokenIndex: Optional[int]
-    line: Optional[int]
-    column: Optional[int]
-    _text: Optional[str]
+    source: tuple[Any, InputStream | None] | None
+    type: int | None
+    channel: int | None
+    start: int | None
+    stop: int | None
+    tokenIndex: int | None
+    line: int | None
+    column: int | None
+    _text: str | None
 
     def __init__(self) -> None:
         self.source = None
@@ -61,7 +61,7 @@ class Token:
         self._text = None # text of the token.
 
     @property
-    def text(self) -> Optional[str]:
+    def text(self) -> str | None:
         return self._text
 
     # Explicitly set the text for this token. If {code text} is not
@@ -79,7 +79,7 @@ class Token:
     def getTokenSource(self) -> Any:
         return self.source[0] if self.source else None
 
-    def getInputStream(self) -> Optional[InputStream]:
+    def getInputStream(self) -> InputStream | None:
         return self.source[1] if self.source else None
 
 class CommonToken(Token):
@@ -90,8 +90,8 @@ class CommonToken(Token):
 
     def __init__(
         self,
-        source: Optional[tuple[Any, Optional[InputStream]]] = EMPTY_SOURCE,
-        type: Optional[int] = None,
+        source: tuple[Any, InputStream | None] | None = EMPTY_SOURCE,
+        type: int | None = None,
         channel: int = Token.DEFAULT_CHANNEL,
         start: int = -1,
         stop: int = -1
@@ -130,7 +130,7 @@ class CommonToken(Token):
         return t
 
     @property
-    def text(self) -> Optional[str]:
+    def text(self) -> str | None:
         if self._text is not None:
             return self._text
         input_stream = self.getInputStream()

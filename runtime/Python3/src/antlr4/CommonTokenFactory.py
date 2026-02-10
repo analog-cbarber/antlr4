@@ -10,7 +10,7 @@ from __future__ import annotations
 # This default implementation of {@link TokenFactory} creates
 # {@link CommonToken} objects.
 #
-from typing import TYPE_CHECKING, Optional, Any
+from typing import TYPE_CHECKING, Any
 
 from .Token import CommonToken
 
@@ -55,9 +55,9 @@ class CommonTokenFactory(TokenFactory):
 
     def create(
         self,
-        source: tuple[Any, Optional[InputStream]],
+        source: tuple[Any, InputStream | None],
         type: int,
-        text: Optional[str],
+        text: str | None,
         channel: int,
         start: int,
         stop: int,

@@ -7,14 +7,14 @@
 from __future__ import annotations
 
 from io import StringIO
-from typing import Optional, Iterator
+from typing import Iterator
 from .Token import Token
 
 
 class IntervalSet:
     __slots__ = ('intervals', 'readonly')
 
-    intervals: Optional[list[range]]
+    intervals: list[range] | None
     readonly: bool
 
     def __init__(self) -> None:
