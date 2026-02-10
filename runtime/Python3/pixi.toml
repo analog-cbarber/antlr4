@@ -69,15 +69,11 @@ depends-on = ["mypy", "pyright"]
 
 [tasks.test]
 description = "Run test suite"
-cmd = "python -m pytest tests -v"
+cmd = "python tests/run.py -v"
 
 [tasks.test-quick]
 description = "Run test suite without verbose output"
-cmd = "python -m pytest tests"
-
-[tasks.test-coverage]
-description = "Run test suite with coverage report"
-cmd = "python -m pytest tests --cov=antlr4 --cov-report=html --cov-report=term"
+cmd = "python tests/run.py"
 
 #
 # Validation tasks
