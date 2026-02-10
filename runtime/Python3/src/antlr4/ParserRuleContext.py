@@ -2,6 +2,8 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 
+from __future__ import annotations
+
 #* A rule invocation record for parsing.
 #
 #  Contains all of the information about the current rule not stored in the
@@ -25,17 +27,28 @@
 #  group values such as this aggregate.  The getters/setters are there to
 #  satisfy the superclass interface.
 
+from typing import TYPE_CHECKING, Callable, Generator, TypeAlias
+
 from .RuleContext import RuleContext
 from .Token import Token
 from .tree.Tree import ParseTreeListener, ParseTree, TerminalNodeImpl, ErrorNodeImpl, TerminalNode, \
     INVALID_INTERVAL
 
-# need forward declaration
-ParserRuleContext = None
+if TYPE_CHECKING:
+    from antlr4.error.Errors import RecognitionException
+
+Interval: TypeAlias = tuple[int, int]
+
 
 class ParserRuleContext(RuleContext):
     __slots__ = ('children', 'start', 'stop', 'exception')
-    def __init__(self, parent:ParserRuleContext = None, invokingStateNumber:int = None ):
+
+    children: list[ParseTree] | None
+    start: Token | None
+    stop: Token | None
+    exception: RecognitionException | None
+
+    def __init__(self, parent: ParserRuleContext | None = None, invokingStateNumber: int | None = None) -> None:
         super().__init__(parent, invokingStateNumber)
         #* If we are debugging or building a parse tree for a visitor,
         #  we need to track all of the tokens and rule invocations associated
@@ -60,7 +73,7 @@ class ParserRuleContext(RuleContext):
     # to the generic XContext so this function must copy those nodes to
     # the YContext as well else they are lost!
     #/
-    def copyFrom(self, ctx:ParserRuleContext):
+    def copyFrom(self, ctx: ParserRuleContext) -> None:
         # from RuleContext
         self.parentCtx = ctx.parentCtx
         self.invokingState = ctx.invokingState
@@ -78,14 +91,14 @@ class ParserRuleContext(RuleContext):
                     child.parentCtx = self
 
     # Double dispatch methods for listeners
-    def enterRule(self, listener:ParseTreeListener):
+    def enterRule(self, listener: ParseTreeListener) -> None:
         pass
 
-    def exitRule(self, listener:ParseTreeListener):
+    def exitRule(self, listener: ParseTreeListener) -> None:
         pass
 
     #* Does not set parent link; other add methods do that#/
-    def addChild(self, child:ParseTree):
+    def addChild(self, child: ParseTree) -> ParseTree:
         if self.children is None:
             self.children = []
         self.children.append(child)
@@ -95,56 +108,58 @@ class ParserRuleContext(RuleContext):
     #  we entered a rule. If we have # label, we will need to remove
     #  generic ruleContext object.
     #/
-    def removeLastChild(self):
+    def removeLastChild(self) -> None:
         if self.children is not None:
-            del self.children[len(self.children)-1]
+            del self.children[len(self.children) - 1]
 
-    def addTokenNode(self, token:Token):
+    def addTokenNode(self, token: Token) -> TerminalNodeImpl:
         node = TerminalNodeImpl(token)
         self.addChild(node)
         node.parentCtx = self
         return node
 
-    def addErrorNode(self, badToken:Token):
+    def addErrorNode(self, badToken: Token) -> ErrorNodeImpl:
         node = ErrorNodeImpl(badToken)
         self.addChild(node)
         node.parentCtx = self
         return node
 
-    def getChild(self, i:int, ttype:type = None):
+    def getChild(self, i: int, ttype: type | None = None) -> ParseTree | None:
+        if self.children is None:
+            return None
         if ttype is None:
-            return self.children[i] if len(self.children)>i else None
+            return self.children[i] if len(self.children) > i else None
         else:
             for child in self.getChildren():
                 if not isinstance(child, ttype):
                     continue
-                if i==0:
+                if i == 0:
                     return child
                 i -= 1
             return None
 
-    def getChildren(self, predicate = None):
+    def getChildren(self, predicate: Callable[[ParseTree], bool] | None = None) -> Generator[ParseTree, None, None]:
         if self.children is not None:
             for child in self.children:
                 if predicate is not None and not predicate(child):
                     continue
                 yield child
 
-    def getToken(self, ttype:int, i:int):
+    def getToken(self, ttype: int, i: int) -> TerminalNode | None:
         for child in self.getChildren():
             if not isinstance(child, TerminalNode):
                 continue
             if child.symbol.type != ttype:
                 continue
-            if i==0:
+            if i == 0:
                 return child
             i -= 1
         return None
 
-    def getTokens(self, ttype:int ):
+    def getTokens(self, ttype: int) -> list[TerminalNode]:
         if self.getChildren() is None:
             return []
-        tokens = []
+        tokens: list[TerminalNode] = []
         for child in self.getChildren():
             if not isinstance(child, TerminalNode):
                 continue
@@ -153,24 +168,24 @@ class ParserRuleContext(RuleContext):
             tokens.append(child)
         return tokens
 
-    def getTypedRuleContext(self, ctxType:type, i:int):
+    def getTypedRuleContext(self, ctxType: type, i: int) -> ParseTree | None:
         return self.getChild(i, ctxType)
 
-    def getTypedRuleContexts(self, ctxType:type):
+    def getTypedRuleContexts(self, ctxType: type) -> list[ParseTree]:
         children = self.getChildren()
         if children is None:
             return []
-        contexts = []
+        contexts: list[ParseTree] = []
         for child in children:
             if not isinstance(child, ctxType):
                 continue
             contexts.append(child)
         return contexts
 
-    def getChildCount(self):
+    def getChildCount(self) -> int:
         return len(self.children) if self.children else 0
 
-    def getSourceInterval(self):
+    def getSourceInterval(self) -> Interval:
         if self.start is None or self.stop is None:
             return INVALID_INTERVAL
         else:
@@ -179,8 +194,11 @@ class ParserRuleContext(RuleContext):
 
 RuleContext.EMPTY = ParserRuleContext()
 
+
 class InterpreterRuleContext(ParserRuleContext):
 
-    def __init__(self, parent:ParserRuleContext, invokingStateNumber:int, ruleIndex:int):
+    ruleIndex: int
+
+    def __init__(self, parent: ParserRuleContext | None, invokingStateNumber: int, ruleIndex: int) -> None:
         super().__init__(parent, invokingStateNumber)
         self.ruleIndex = ruleIndex
