@@ -1,0 +1,112 @@
+# Pixi environment and task configuration for ANTLR Python3 runtime
+# This file manages development dependencies and tasks for type annotation
+# and mypyc compilation work.
+
+[workspace]
+name = "antlr4-python3-runtime"
+channels = ["conda-forge"]
+platforms = ["linux-64", "win-64", "osx-arm64"]
+
+[pypi-dependencies]
+antlr4-python3-runtime = { path = ".", editable = true }
+
+#
+# Development dependencies
+#
+
+[feature.dev.dependencies]
+ruff = ">=0.14.2,<0.15"
+pyright = ">=1.1.406,<2"
+mypy = ">=1.18.2,<2"
+pytest = ">=8.0.0,<9"
+
+[feature.mypyc.dependencies]
+mypy = ">=1.18.2,<2"
+
+[environments]
+default = ["dev"]
+mypyc = ["dev", "mypyc"]
+
+#
+# Linting tasks
+#
+
+[tasks.ruff]
+description = "Run ruff linter"
+cmd = "ruff check"
+
+[tasks.ruff-concise]
+description = "Run ruff linter with one-line-per-error output"
+cmd = "ruff check --output-format concise"
+
+[tasks.ruff-fix]
+description = "Run ruff linter and auto-fix issues"
+cmd = "ruff check --fix"
+
+#
+# Type checking tasks
+#
+
+[tasks.mypy]
+description = "Run mypy type checker"
+cmd = "mypy src"
+
+[tasks.mypy-strict]
+description = "Run mypy with strict type checking"
+cmd = "mypy --strict src"
+
+[tasks.pyright]
+description = "Run pyright type checker"
+cmd = "pyright"
+
+[tasks.typecheck]
+description = "Run all type checkers (mypy + pyright)"
+depends-on = ["mypy", "pyright"]
+
+#
+# Test tasks
+#
+
+[tasks.test]
+description = "Run test suite"
+cmd = "python -m pytest tests -v"
+
+[tasks.test-quick]
+description = "Run test suite without verbose output"
+cmd = "python -m pytest tests"
+
+[tasks.test-coverage]
+description = "Run test suite with coverage report"
+cmd = "python -m pytest tests --cov=antlr4 --cov-report=html --cov-report=term"
+
+#
+# Validation tasks
+#
+
+[tasks.validate]
+description = "Run type checking, linting, and tests"
+depends-on = ["typecheck", "ruff", "test"]
+
+[tasks.check]
+description = "Quick validation (type check + lint, no tests)"
+depends-on = ["typecheck", "ruff"]
+
+#
+# mypyc compilation tasks
+#
+
+[tasks.mypyc-build]
+description = "Build runtime with mypyc"
+cmd = "python -m pip install --no-build-isolation --editable . --config-settings=--build-option=--use-mypyc"
+env = { MYPYC_ENABLE = "1" }
+
+[tasks.clean]
+description = "Clean build artifacts"
+cmd = """
+rm -rf build/ dist/ src/antlr4.egg-info/ src/**/*.so src/**/*.c src/**/__pycache__/ .mypy_cache/ .pytest_cache/ .ruff_cache/
+"""
+
+[tasks.clean-all]
+description = "Clean all artifacts including pixi environment"
+depends-on = ["clean"]
+cmd = "rm -rf .pixi/"
