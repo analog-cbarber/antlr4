@@ -6,34 +6,50 @@
 # A token has properties: text, type, line, character position in the line
 # (so we can ignore tabs), token channel, index, and source from which
 # we obtained this token.
+from __future__ import annotations
+
 from io import StringIO
+from typing import TYPE_CHECKING, Optional, Any
+
+if TYPE_CHECKING:
+    from antlr4.InputStream import InputStream
 
 
-class Token (object):
+class Token:
     __slots__ = ('source', 'type', 'channel', 'start', 'stop', 'tokenIndex', 'line', 'column', '_text')
 
-    INVALID_TYPE = 0
+    INVALID_TYPE: int = 0
 
     # During lookahead operations, this "token" signifies we hit rule end ATN state
     # and did not follow it despite needing to.
-    EPSILON = -2
+    EPSILON: int = -2
 
-    MIN_USER_TOKEN_TYPE = 1
+    MIN_USER_TOKEN_TYPE: int = 1
 
-    EOF = -1
+    EOF: int = -1
 
     # All tokens go to the parser (unless skip() is called in that rule)
     # on a particular "channel".  The parser tunes to a particular channel
     # so that whitespace etc... can go to the parser on a "hidden" channel.
 
-    DEFAULT_CHANNEL = 0
+    DEFAULT_CHANNEL: int = 0
 
     # Anything on different channel than DEFAULT_CHANNEL is not parsed
     # by parser.
 
-    HIDDEN_CHANNEL = 1
+    HIDDEN_CHANNEL: int = 1
 
-    def __init__(self):
+    source: Optional[tuple[Any, Optional[InputStream]]]
+    type: Optional[int]
+    channel: Optional[int]
+    start: Optional[int]
+    stop: Optional[int]
+    tokenIndex: Optional[int]
+    line: Optional[int]
+    column: Optional[int]
+    _text: Optional[str]
+
+    def __init__(self) -> None:
         self.source = None
         self.type = None # token type of the token
         self.channel = None # The parser ignores everything not on DEFAULT_CHANNEL
@@ -45,7 +61,7 @@ class Token (object):
         self._text = None # text of the token.
 
     @property
-    def text(self):
+    def text(self) -> Optional[str]:
         return self._text
 
     # Explicitly set the text for this token. If {code text} is not
@@ -57,23 +73,29 @@ class Token (object):
     # of the token.
 
     @text.setter
-    def text(self, text:str):
+    def text(self, text: str) -> None:
         self._text = text
 
+    def getTokenSource(self) -> Any:
+        return self.source[0] if self.source else None
 
-    def getTokenSource(self):
-        return self.source[0]
-
-    def getInputStream(self):
-        return self.source[1]
+    def getInputStream(self) -> Optional[InputStream]:
+        return self.source[1] if self.source else None
 
 class CommonToken(Token):
 
     # An empty {@link Pair} which is used as the default value of
     # {@link #source} for tokens that do not have a source.
-    EMPTY_SOURCE = (None, None)
+    EMPTY_SOURCE: tuple[None, None] = (None, None)
 
-    def __init__(self, source:tuple = EMPTY_SOURCE, type:int = None, channel:int=Token.DEFAULT_CHANNEL, start:int=-1, stop:int=-1):
+    def __init__(
+        self,
+        source: Optional[tuple[Any, Optional[InputStream]]] = EMPTY_SOURCE,
+        type: Optional[int] = None,
+        channel: int = Token.DEFAULT_CHANNEL,
+        start: int = -1,
+        stop: int = -1
+    ) -> None:
         super().__init__()
         self.source = source
         self.type = type
@@ -81,7 +103,7 @@ class CommonToken(Token):
         self.start = start
         self.stop = stop
         self.tokenIndex = -1
-        if source[0] is not None:
+        if source is not None and source[0] is not None:
             self.line = source[0].line
             self.column = source[0].column
         else:
@@ -99,32 +121,32 @@ class CommonToken(Token):
     #
     # @param oldToken The token to copy.
      #
-    def clone(self):
+    def clone(self) -> CommonToken:
         t = CommonToken(self.source, self.type, self.channel, self.start, self.stop)
         t.tokenIndex = self.tokenIndex
         t.line = self.line
         t.column = self.column
-        t.text = self.text
+        t.text = self.text  # type: ignore[assignment]
         return t
 
     @property
-    def text(self):
+    def text(self) -> Optional[str]:
         if self._text is not None:
             return self._text
-        input = self.getInputStream()
-        if input is None:
+        input_stream = self.getInputStream()
+        if input_stream is None:
             return None
-        n = input.size
-        if self.start < n and self.stop < n:
-            return input.getText(self.start, self.stop)
+        n = input_stream.size
+        if self.start is not None and self.stop is not None and self.start < n and self.stop < n:
+            return input_stream.getText(self.start, self.stop)
         else:
             return "<EOF>"
 
     @text.setter
-    def text(self, text:str):
+    def text(self, text: str) -> None:
         self._text = text
 
-    def __str__(self):
+    def __str__(self) -> str:
         with StringIO() as buf:
             buf.write("[@")
             buf.write(str(self.tokenIndex))
@@ -144,7 +166,7 @@ class CommonToken(Token):
             buf.write("',<")
             buf.write(str(self.type))
             buf.write(">")
-            if self.channel > 0:
+            if self.channel is not None and self.channel > 0:
                 buf.write(",channel=")
                 buf.write(str(self.channel))
             buf.write(",")

@@ -4,15 +4,23 @@
 # can be found in the LICENSE.txt file in the project root.
 #
 
+from __future__ import annotations
+
 #
 # This default implementation of {@link TokenFactory} creates
 # {@link CommonToken} objects.
 #
+from typing import TYPE_CHECKING, Optional, Any
+
 from .Token import CommonToken
 
-class TokenFactory(object):
+if TYPE_CHECKING:
+    from antlr4.InputStream import InputStream
 
+
+class TokenFactory:
     pass
+
 
 class CommonTokenFactory(TokenFactory):
     __slots__ = 'copyText'
@@ -24,9 +32,11 @@ class CommonTokenFactory(TokenFactory):
     # This token factory does not explicitly copy token text when constructing
     # tokens.</p>
     #
-    DEFAULT = None
+    DEFAULT: CommonTokenFactory
 
-    def __init__(self, copyText:bool=False):
+    copyText: bool
+
+    def __init__(self, copyText: bool = False) -> None:
         # Indicates whether {@link CommonToken#setText} should be called after
         # constructing tokens to explicitly set the text. This is useful for cases
         # where the input stream might not be able to provide arbitrary substrings
@@ -43,19 +53,30 @@ class CommonTokenFactory(TokenFactory):
         #
         self.copyText = copyText
 
-    def create(self, source, type:int, text:str, channel:int, start:int, stop:int, line:int, column:int):
+    def create(
+        self,
+        source: tuple[Any, Optional[InputStream]],
+        type: int,
+        text: Optional[str],
+        channel: int,
+        start: int,
+        stop: int,
+        line: int,
+        column: int
+    ) -> CommonToken:
         t = CommonToken(source, type, channel, start, stop)
         t.line = line
         t.column = column
         if text is not None:
             t.text = text
         elif self.copyText and source[1] is not None:
-            t.text = source[1].getText(start,stop)
+            t.text = source[1].getText(start, stop)
         return t
 
-    def createThin(self, type:int, text:str):
+    def createThin(self, type: int, text: str) -> CommonToken:
         t = CommonToken(type=type)
         t.text = text
         return t
+
 
 CommonTokenFactory.DEFAULT = CommonTokenFactory()
