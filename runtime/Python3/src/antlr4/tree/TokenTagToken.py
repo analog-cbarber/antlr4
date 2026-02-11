@@ -4,6 +4,8 @@
 # can be found in the LICENSE.txt file in the project root.
 #
 
+from __future__ import annotations
+
 #
 # A {@link Token} object representing a token of a particular type; e.g.,
 # {@code <ID>}. These tokens are created for {@link TagChunk} chunks where the
@@ -14,6 +16,8 @@ from ..Token import CommonToken
 
 class TokenTagToken(CommonToken):
     __slots__ = ('tokenName', 'label')
+    tokenName: str
+    label: str | None
     # Constructs a new instance of {@link TokenTagToken} with the specified
     # token name, type, and label.
     #
@@ -22,7 +26,7 @@ class TokenTagToken(CommonToken):
     # @param label The label associated with the token tag, or {@code null} if
     # the token tag is unlabeled.
     #
-    def __init__(self, tokenName:str, type:int, label:str=None):
+    def __init__(self, tokenName: str, type: int, label: str | None = None) -> None:
         super().__init__(type=type)
         self.tokenName = tokenName
         self.label = label
@@ -34,7 +38,7 @@ class TokenTagToken(CommonToken):
     # <p>The implementation for {@link TokenTagToken} returns the token tag
     # formatted with {@code <} and {@code >} delimiters.</p>
     #
-    def getText(self):
+    def getText(self) -> str:
         if self.label is None:
             return "<" + self.tokenName + ">"
         else:
@@ -43,5 +47,5 @@ class TokenTagToken(CommonToken):
     # <p>The implementation for {@link TokenTagToken} returns a string of the form
     # {@code tokenName:type}.</p>
     #
-    def __str__(self):
+    def __str__(self) -> str:
         return self.tokenName + ":" + str(self.type)

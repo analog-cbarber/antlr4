@@ -4,6 +4,8 @@
 # can be found in the LICENSE.txt file in the project root.
 #
 
+from __future__ import annotations
+
 #
 # A {@link Token} object representing an entire subtree matched by a parser
 # rule; e.g., {@code <expr>}. These tokens are created for {@link TagChunk}
@@ -14,6 +16,8 @@ from ..Token import Token
 
 class RuleTagToken(Token):
     __slots__ = ('label', 'ruleName')
+    label: str | None
+    ruleName: str
     #
     # Constructs a new instance of {@link RuleTagToken} with the specified rule
     # name, bypass token type, and label.
@@ -26,7 +30,7 @@ class RuleTagToken(Token):
     # @exception IllegalArgumentException if {@code ruleName} is {@code null}
     # or empty.
 
-    def __init__(self, ruleName:str, bypassTokenType:int, label:str=None):
+    def __init__(self, ruleName: str, bypassTokenType: int, label: str | None = None) -> None:
         if ruleName is None or len(ruleName)==0:
             raise Exception("ruleName cannot be null or empty.")
         self.source = None
@@ -43,7 +47,7 @@ class RuleTagToken(Token):
         self.ruleName = ruleName
 
 
-    def getText(self):
+    def getText(self) -> str:
         if self.label is None:
             return "<" + self.ruleName + ">"
         else:
