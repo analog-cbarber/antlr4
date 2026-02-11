@@ -3,6 +3,8 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 #/
+from __future__ import annotations
+from typing import TYPE_CHECKING
 
 # When we hit an accept state in either the DFA or the ATN, we
 #  have to notify the character stream to start buffering characters
@@ -33,21 +35,26 @@ from ..atn.Transition import Transition
 from ..dfa.DFAState import DFAState
 from ..error.Errors import LexerNoViableAltException, UnsupportedOperationException
 
+if TYPE_CHECKING:
+    from ..Lexer import Lexer
+    from ..dfa.DFA import DFA
+
 class SimState(object):
     __slots__ = ('index', 'line', 'column', 'dfaState')
 
-    def __init__(self):
+    index: int
+    line: int
+    column: int
+    dfaState: DFAState | None
+
+    def __init__(self) -> None:
         self.reset()
 
-    def reset(self):
+    def reset(self) -> None:
         self.index = -1
         self.line = 0
         self.column = -1
         self.dfaState = None
-
-# need forward declaration
-Lexer = None
-LexerATNSimulator = None
 
 class LexerATNSimulator(ATNSimulator):
     __slots__ = (
@@ -61,9 +68,19 @@ class LexerATNSimulator(ATNSimulator):
     MIN_DFA_EDGE = 0
     MAX_DFA_EDGE = 127 # forces unicode to stay in ATN
 
-    ERROR = None
+    ERROR: DFAState
 
-    def __init__(self, recog:Lexer, atn:ATN, decisionToDFA:list, sharedContextCache:PredictionContextCache):
+    decisionToDFA: list[DFA]
+    recog: Lexer
+    startIndex: int
+    line: int
+    column: int
+    mode: int
+    DEFAULT_MODE: int
+    MAX_CHAR_VALUE: int
+    prevAccept: SimState
+
+    def __init__(self, recog: Lexer, atn: ATN, decisionToDFA: list[DFA], sharedContextCache: PredictionContextCache) -> None:
         super().__init__(atn, sharedContextCache)
         self.decisionToDFA = decisionToDFA
         self.recog = recog
@@ -85,13 +102,13 @@ class LexerATNSimulator(ATNSimulator):
         self.prevAccept = SimState()
 
 
-    def copyState(self, simulator:LexerATNSimulator ):
+    def copyState(self, simulator: LexerATNSimulator) -> None:
         self.column = simulator.column
         self.line = simulator.line
         self.mode = simulator.mode
         self.startIndex = simulator.startIndex
 
-    def match(self, input:InputStream , mode:int):
+    def match(self, input: InputStream, mode: int) -> int:
         self.mode = mode
         mark = input.mark()
         try:
@@ -105,14 +122,14 @@ class LexerATNSimulator(ATNSimulator):
         finally:
             input.release(mark)
 
-    def reset(self):
+    def reset(self) -> None:
         self.prevAccept.reset()
         self.startIndex = -1
         self.line = 1
         self.column = 0
         self.mode = self.DEFAULT_MODE
 
-    def matchATN(self, input:InputStream):
+    def matchATN(self, input: InputStream) -> int:
         startState = self.atn.modeToStartState[self.mode]
 
         if LexerATNSimulator.debug:
@@ -134,7 +151,7 @@ class LexerATNSimulator(ATNSimulator):
 
         return predict
 
-    def execATN(self, input:InputStream, ds0:DFAState):
+    def execATN(self, input: InputStream, ds0: DFAState) -> int:
         if LexerATNSimulator.debug:
             print("start state closure=" + str(ds0.configs))
 
@@ -203,7 +220,7 @@ class LexerATNSimulator(ATNSimulator):
     # @return The existing target DFA state for the given input symbol
     # {@code t}, or {@code null} if the target state for this edge is not
     # already cached
-    def getExistingTargetState(self, s:DFAState, t:int):
+    def getExistingTargetState(self, s: DFAState, t: int) -> DFAState | None:
         if s.edges is None or t < self.MIN_DFA_EDGE or t > self.MAX_DFA_EDGE:
             return None
 
@@ -223,18 +240,18 @@ class LexerATNSimulator(ATNSimulator):
     # @return The computed target DFA state for the given input symbol
     # {@code t}. If {@code t} does not lead to a valid DFA state, this method
     # returns {@link #ERROR}.
-    def computeTargetState(self, input:InputStream, s:DFAState, t:int):
+    def computeTargetState(self, input: InputStream, s: DFAState, t: int) -> DFAState:
         reach = OrderedATNConfigSet()
 
         # if we don't find an existing DFA state
         # Fill reach starting from closure, following t transitions
         self.getReachableConfigSet(input, s.configs, reach, t)
 
-        if len(reach)==0: # we got nowhere on t from s
+        if len(reach) == 0: # we got nowhere on t from s
             if not reach.hasSemanticContext:
                 # we got nowhere on t, don't throw out this knowledge; it'd
                 # cause a failover from DFA later.
-               self. addDFAEdge(s, t, self.ERROR)
+               self.addDFAEdge(s, t, self.ERROR)
 
             # stop when we can't match any more char
             return self.ERROR
@@ -242,26 +259,26 @@ class LexerATNSimulator(ATNSimulator):
         # Add an edge from s to target DFA found/created for reach
         return self.addDFAEdge(s, t, cfgs=reach)
 
-    def failOrAccept(self, prevAccept:SimState , input:InputStream, reach:ATNConfigSet, t:int):
+    def failOrAccept(self, prevAccept: SimState, input: InputStream, reach: ATNConfigSet, t: int) -> int:
         if self.prevAccept.dfaState is not None:
             lexerActionExecutor = prevAccept.dfaState.lexerActionExecutor
             self.accept(input, lexerActionExecutor, self.startIndex, prevAccept.index, prevAccept.line, prevAccept.column)
             return prevAccept.dfaState.prediction
         else:
             # if no accept and EOF is first char, return EOF
-            if t==Token.EOF and input.index==self.startIndex:
+            if t == Token.EOF and input.index == self.startIndex:
                 return Token.EOF
             raise LexerNoViableAltException(self.recog, input, self.startIndex, reach)
 
     # Given a starting configuration set, figure out all ATN configurations
     #  we can reach upon input {@code t}. Parameter {@code reach} is a return
     #  parameter.
-    def getReachableConfigSet(self, input:InputStream, closure:ATNConfigSet, reach:ATNConfigSet, t:int):
+    def getReachableConfigSet(self, input: InputStream, closure: ATNConfigSet, reach: ATNConfigSet, t: int) -> None:
         # this is used to skip processing for configs which have a lower priority
         # than a config that already reached an accept state for the same rule
         skipAlt = ATN.INVALID_ALT_NUMBER
         for cfg in closure:
-            currentAltReachedAcceptState = ( cfg.alt == skipAlt )
+            currentAltReachedAcceptState = (cfg.alt == skipAlt)
             if currentAltReachedAcceptState and cfg.passedThroughNonGreedyDecision:
                 continue
 
@@ -282,7 +299,7 @@ class LexerATNSimulator(ATNSimulator):
                         # the one that just reached an accept state.
                         skipAlt = cfg.alt
 
-    def accept(self, input:InputStream, lexerActionExecutor:LexerActionExecutor, startIndex:int, index:int, line:int, charPos:int):
+    def accept(self, input: InputStream, lexerActionExecutor: LexerActionExecutor | None, startIndex: int, index: int, line: int, charPos: int) -> None:
         if LexerATNSimulator.debug:
             print("ACTION", lexerActionExecutor)
 
@@ -294,18 +311,18 @@ class LexerATNSimulator(ATNSimulator):
         if lexerActionExecutor is not None and self.recog is not None:
             lexerActionExecutor.execute(self.recog, input, startIndex)
 
-    def getReachableTarget(self, trans:Transition, t:int):
+    def getReachableTarget(self, trans: Transition, t: int) -> ATNState | None:
         if trans.matches(t, 0, self.MAX_CHAR_VALUE):
             return trans.target
         else:
             return None
 
-    def computeStartState(self, input:InputStream, p:ATNState):
+    def computeStartState(self, input: InputStream, p: ATNState) -> OrderedATNConfigSet:
         initialContext = PredictionContext.EMPTY
         configs = OrderedATNConfigSet()
-        for i in range(0,len(p.transitions)):
+        for i in range(0, len(p.transitions)):
             target = p.transitions[i].target
-            c = LexerATNConfig(state=target, alt=i+1, context=initialContext)
+            c = LexerATNConfig(state=target, alt=i + 1, context=initialContext)
             self.closure(input, c, configs, False, False, False)
         return configs
 
@@ -317,12 +334,12 @@ class LexerATNSimulator(ATNSimulator):
     #
     # @return {@code true} if an accept state is reached, otherwise
     # {@code false}.
-    def closure(self, input:InputStream, config:LexerATNConfig, configs:ATNConfigSet, currentAltReachedAcceptState:bool,
-                speculative:bool, treatEofAsEpsilon:bool):
+    def closure(self, input: InputStream, config: LexerATNConfig, configs: ATNConfigSet, currentAltReachedAcceptState: bool,
+                speculative: bool, treatEofAsEpsilon: bool) -> bool:
         if LexerATNSimulator.debug:
             print("closure(" + str(config) + ")")
 
-        if isinstance( config.state, RuleStopState ):
+        if isinstance(config.state, RuleStopState):
             if LexerATNSimulator.debug:
                 if self.recog is not None:
                     print("closure at", self.recog.symbolicNames[config.state.ruleIndex],  "rule stop", str(config))
@@ -338,7 +355,7 @@ class LexerATNSimulator(ATNSimulator):
                     currentAltReachedAcceptState = True
 
             if config.context is not None and not config.context.isEmpty():
-                for i in range(0,len(config.context)):
+                for i in range(0, len(config.context)):
                     if config.context.getReturnState(i) != PredictionContext.EMPTY_RETURN_STATE:
                         newContext = config.context.getParent(i) # "pop" return state
                         returnState = self.atn.states[config.context.getReturnState(i)]
@@ -361,17 +378,17 @@ class LexerATNSimulator(ATNSimulator):
         return currentAltReachedAcceptState
 
     # side-effect: can alter configs.hasSemanticContext
-    def getEpsilonTarget(self, input:InputStream, config:LexerATNConfig, t:Transition, configs:ATNConfigSet,
-                                           speculative:bool, treatEofAsEpsilon:bool):
-        c = None
-        if t.serializationType==Transition.RULE:
+    def getEpsilonTarget(self, input: InputStream, config: LexerATNConfig, t: Transition, configs: ATNConfigSet,
+                                           speculative: bool, treatEofAsEpsilon: bool) -> LexerATNConfig | None:
+        c: LexerATNConfig | None = None
+        if t.serializationType == Transition.RULE:
                 newContext = SingletonPredictionContext.create(config.context, t.followState.stateNumber)
                 c = LexerATNConfig(state=t.target, config=config, context=newContext)
 
-        elif t.serializationType==Transition.PRECEDENCE:
+        elif t.serializationType == Transition.PRECEDENCE:
                 raise UnsupportedOperationException("Precedence predicates are not supported in lexers.")
 
-        elif t.serializationType==Transition.PREDICATE:
+        elif t.serializationType == Transition.PREDICATE:
                 #  Track traversing semantic predicates. If we traverse,
                 # we cannot add a DFA state for this "reach" computation
                 # because the DFA would not test the predicate again in the
@@ -396,7 +413,7 @@ class LexerATNSimulator(ATNSimulator):
                 if self.evaluatePredicate(input, t.ruleIndex, t.predIndex, speculative):
                     c = LexerATNConfig(state=t.target, config=config)
 
-        elif t.serializationType==Transition.ACTION:
+        elif t.serializationType == Transition.ACTION:
                 if config.context is None or config.context.hasEmptyPath():
                     # execute actions anywhere in the start rule for a token.
                     #
@@ -418,10 +435,10 @@ class LexerATNSimulator(ATNSimulator):
                     # ignore actions in referenced rules
                     c = LexerATNConfig(state=t.target, config=config)
 
-        elif t.serializationType==Transition.EPSILON:
+        elif t.serializationType == Transition.EPSILON:
             c = LexerATNConfig(state=t.target, config=config)
 
-        elif t.serializationType in [ Transition.ATOM, Transition.RANGE, Transition.SET ]:
+        elif t.serializationType in [Transition.ATOM, Transition.RANGE, Transition.SET]:
             if treatEofAsEpsilon:
                 if t.matches(Token.EOF, 0, self.MAX_CHAR_VALUE):
                     c = LexerATNConfig(state=t.target, config=config)
@@ -448,7 +465,7 @@ class LexerATNSimulator(ATNSimulator):
     # @return {@code true} if the specified predicate evaluates to
     # {@code true}.
     #/
-    def evaluatePredicate(self, input:InputStream, ruleIndex:int, predIndex:int, speculative:bool):
+    def evaluatePredicate(self, input: InputStream, ruleIndex: int, predIndex: int, speculative: bool) -> bool:
         # assume true if no recognizer was provided
         if self.recog is None:
             return True
@@ -469,13 +486,13 @@ class LexerATNSimulator(ATNSimulator):
             input.seek(index)
             input.release(marker)
 
-    def captureSimState(self, settings:SimState, input:InputStream, dfaState:DFAState):
+    def captureSimState(self, settings: SimState, input: InputStream, dfaState: DFAState) -> None:
         settings.index = input.index
         settings.line = self.line
         settings.column = self.column
         settings.dfaState = dfaState
 
-    def addDFAEdge(self, from_:DFAState, tk:int, to:DFAState=None, cfgs:ATNConfigSet=None) -> DFAState:
+    def addDFAEdge(self, from_: DFAState, tk: int, to: DFAState | None = None, cfgs: ATNConfigSet | None = None) -> DFAState:
 
         if to is None and cfgs is not None:
             # leading to this call, ATNConfigSet.hasSemanticContext is used as a
@@ -500,25 +517,25 @@ class LexerATNSimulator(ATNSimulator):
         # add the edge
         if tk < self.MIN_DFA_EDGE or tk > self.MAX_DFA_EDGE:
             # Only track edges within the DFA bounds
-            return to
+            return to  # type: ignore[return-value]
 
         if LexerATNSimulator.debug:
             print("EDGE " + str(from_) + " -> " + str(to) + " upon "+ chr(tk))
 
         if from_.edges is None:
             #  make room for tokens 1..n and -1 masquerading as index 0
-            from_.edges = [ None ] * (self.MAX_DFA_EDGE - self.MIN_DFA_EDGE + 1)
+            from_.edges = [None] * (self.MAX_DFA_EDGE - self.MIN_DFA_EDGE + 1)
 
         from_.edges[tk - self.MIN_DFA_EDGE] = to # connect
 
-        return to
+        return to  # type: ignore[return-value]
 
 
     # Add a new DFA state if there isn't one with this set of
     # configurations already. This method also detects the first
     # configuration containing an ATN rule stop state. Later, when
     # traversing the DFA, we will know which rule to accept.
-    def addDFAState(self, configs:ATNConfigSet) -> DFAState:
+    def addDFAState(self, configs: ATNConfigSet) -> DFAState:
 
         proposed = DFAState(configs=configs)
         firstConfigWithRuleStopState = next((cfg for cfg in configs if isinstance(cfg.state, RuleStopState)), None)
@@ -541,30 +558,28 @@ class LexerATNSimulator(ATNSimulator):
         dfa.states[newState] = newState
         return newState
 
-    def getDFA(self, mode:int):
+    def getDFA(self, mode: int) -> DFA:
         return self.decisionToDFA[mode]
 
     # Get the text matched so far for the current token.
-    def getText(self, input:InputStream):
+    def getText(self, input: InputStream) -> str:
         # index is first lookahead char, don't include.
-        return input.getText(self.startIndex, input.index-1)
+        return input.getText(self.startIndex, input.index - 1)
 
-    def consume(self, input:InputStream):
+    def consume(self, input: InputStream) -> None:
         curChar = input.LA(1)
-        if curChar==ord('\n'):
+        if curChar == ord('\n'):
             self.line += 1
             self.column = 0
         else:
             self.column += 1
         input.consume()
 
-    def getTokenName(self, t:int):
-        if t==-1:
+    def getTokenName(self, t: int) -> str:
+        if t == -1:
             return "EOF"
         else:
             return "'" + chr(t) + "'"
 
 
 LexerATNSimulator.ERROR = DFAState(0x7FFFFFFF, ATNConfigSet())
-
-del Lexer
