@@ -49,7 +49,7 @@ cmd = "ruff check --fix"
 
 [tasks.mypy]
 description = "Run mypy type checker"
-cmd = "mypy src"
+cmd = "mypy --explicit-package-bases src"
 
 [tasks.mypy-strict]
 description = "Run mypy with strict type checking"

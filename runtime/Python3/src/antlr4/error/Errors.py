@@ -17,16 +17,6 @@ if TYPE_CHECKING:
     from ..BufferedTokenStream import BufferedTokenStream
     from ..IntervalSet import IntervalSet
 
-# need forward declaration
-Token = None
-Lexer = None
-Parser = None
-TokenStream = None
-ATNConfigSet = None
-ParserRulecontext = None
-PredicateTransition = None
-BufferedTokenStream = None
-
 class UnsupportedOperationException(Exception):
 
     def __init__(self, msg:str) -> None:
