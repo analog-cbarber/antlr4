@@ -3,6 +3,7 @@
 # can be found in the LICENSE.txt file in the project root.
 #/
 
+from __future__ import annotations
 from enum import IntEnum
 
 # Represents the type of recognizer an ATN applies to.
@@ -13,5 +14,5 @@ class ATNType(IntEnum):
     PARSER = 1
 
     @classmethod
-    def fromOrdinal(cls, i:int):
+    def fromOrdinal(cls, i: int) -> ATNType:
         return cls._value2member_map_[i]
