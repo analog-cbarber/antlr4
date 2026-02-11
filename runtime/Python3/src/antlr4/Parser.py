@@ -1,43 +1,50 @@
+from __future__ import annotations
+
 #
 # Copyright (c) 2012-2017,2025 The ANTLR Project. All rights reserved.
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 import sys
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
 from .BufferedTokenStream import TokenStream
-from .CommonTokenFactory import TokenFactory
 from .error.ErrorStrategy import DefaultErrorStrategy
 from .InputStream import InputStream
 from .Recognizer import Recognizer
 from .RuleContext import RuleContext
 from .ParserRuleContext import ParserRuleContext
 from .Token import Token
-from .Lexer import Lexer
 from .atn.ATNDeserializer import ATNDeserializer
 from .atn.ATNDeserializationOptions import ATNDeserializationOptions
 from .error.Errors import UnsupportedOperationException, RecognitionException
-from .tree.ParseTreePatternMatcher import ParseTreePatternMatcher
 from .tree.Tree import ParseTreeListener, TerminalNode, ErrorNode
+
+if TYPE_CHECKING:
+    from .CommonTokenFactory import TokenFactory
+    from .Lexer import Lexer
+    from .atn.ATN import ATN
+    from .IntervalSet import IntervalSet
+    from .tree.ParseTreePatternMatcher import ParseTreePatternMatcher
 
 class TraceListener(ParseTreeListener):
     __slots__ = '_parser'
+    _parser: Parser
 
-    def __init__(self, parser):
+    def __init__(self, parser: Parser) -> None:
         self._parser = parser
 
-    def enterEveryRule(self, ctx):
+    def enterEveryRule(self, ctx: ParserRuleContext) -> None:
         print("enter   " + self._parser.ruleNames[ctx.getRuleIndex()] + ", LT(1)=" + self._parser._input.LT(1).text, file=self._parser._output)
 
-    def visitTerminal(self, node):
+    def visitTerminal(self, node: TerminalNode) -> None:
 
         print("consume " + str(node.symbol) + " rule " + self._parser.ruleNames[self._parser._ctx.getRuleIndex()], file=self._parser._output)
 
-    def visitErrorNode(self, node):
+    def visitErrorNode(self, node: ErrorNode) -> None:
         pass
 
 
-    def exitEveryRule(self, ctx):
+    def exitEveryRule(self, ctx: ParserRuleContext) -> None:
         print("exit    " + self._parser.ruleNames[ctx.getRuleIndex()] + ", LT(1)=" + self._parser._input.LT(1).text, file=self._parser._output)
 
 
@@ -48,14 +55,23 @@ class Parser (Recognizer):
         'buildParseTrees', '_tracer', '_parseListeners', '_syntaxErrors'
 
     )
+    _input: TokenStream | None
+    _output: TextIO
+    _errHandler: DefaultErrorStrategy
+    _precedenceStack: list[int]
+    _ctx: ParserRuleContext | None
+    buildParseTrees: bool
+    _tracer: TraceListener | None
+    _parseListeners: list[ParseTreeListener] | None
+    _syntaxErrors: int
     # self field maps from the serialized ATN string to the deserialized {@link ATN} with
     # bypass alternatives.
     #
     # @see ATNDeserializationOptions#isGenerateRuleBypassTransitions()
     #
-    bypassAltsAtnCache = dict()
+    bypassAltsAtnCache: dict[str, ATN] = dict()
 
-    def __init__(self, input:TokenStream, output:TextIO = sys.stdout):
+    def __init__(self, input: TokenStream, output: TextIO = sys.stdout) -> None:
         super().__init__()
         # The input stream.
         self._input = None
@@ -86,7 +102,7 @@ class Parser (Recognizer):
         self.setInputStream(input)
 
     # reset the parser's state#
-    def reset(self):
+    def reset(self) -> None:
         if self._input is not None:
             self._input.seek(0)
         self._errHandler.reset(self)
@@ -115,7 +131,7 @@ class Parser (Recognizer):
     # {@code ttype} and the error strategy could not recover from the
     # mismatched symbol
 
-    def match(self, ttype:int):
+    def match(self, ttype: int) -> Token:
         t = self.getCurrentToken()
         if t.type==ttype:
             self._errHandler.reportMatch(self)
@@ -144,7 +160,7 @@ class Parser (Recognizer):
     # a wildcard and the error strategy could not recover from the mismatched
     # symbol
 
-    def matchWildcard(self):
+    def matchWildcard(self) -> Token:
         t = self.getCurrentToken()
         if t.type > 0:
             self._errHandler.reportMatch(self)
@@ -158,7 +174,7 @@ class Parser (Recognizer):
 
         return t
 
-    def getParseListeners(self):
+    def getParseListeners(self) -> list[ParseTreeListener]:
         return list() if self._parseListeners is None else self._parseListeners
 
     # Registers {@code listener} to receive events during the parsing process.
@@ -189,7 +205,7 @@ class Parser (Recognizer):
     #
     # @throws NullPointerException if {@code} listener is {@code null}
     #
-    def addParseListener(self, listener:ParseTreeListener):
+    def addParseListener(self, listener: ParseTreeListener) -> None:
         if listener is None:
             raise ReferenceError("listener")
         if self._parseListeners is None:
@@ -203,18 +219,18 @@ class Parser (Recognizer):
     # listener, self method does nothing.</p>
     # @param listener the listener to remove
     #
-    def removeParseListener(self, listener:ParseTreeListener):
+    def removeParseListener(self, listener: ParseTreeListener) -> None:
         if self._parseListeners is not None:
             self._parseListeners.remove(listener)
             if len(self._parseListeners)==0:
                     self._parseListeners = None
 
     # Remove all parse listeners.
-    def removeParseListeners(self):
+    def removeParseListeners(self) -> None:
         self._parseListeners = None
 
     # Notify any parse listeners of an enter rule event.
-    def triggerEnterRuleEvent(self):
+    def triggerEnterRuleEvent(self) -> None:
         if self._parseListeners is not None:
             for listener in self._parseListeners:
                 listener.enterEveryRule(self._ctx)
@@ -225,7 +241,7 @@ class Parser (Recognizer):
     #
     # @see #addParseListener
     #
-    def triggerExitRuleEvent(self):
+    def triggerExitRuleEvent(self) -> None:
         if self._parseListeners is not None:
             # reverse order walk of listeners
             for listener in reversed(self._parseListeners):
@@ -238,14 +254,14 @@ class Parser (Recognizer):
     #
     # @see #notifyErrorListeners
     #
-    def getNumberOfSyntaxErrors(self):
+    def getNumberOfSyntaxErrors(self) -> int:
         return self._syntaxErrors
 
-    def getTokenFactory(self):
+    def getTokenFactory(self) -> TokenFactory:
         return self._input.tokenSource._factory
 
     # Tell our token source and error strategy about a new way to create tokens.#
-    def setTokenFactory(self, factory:TokenFactory):
+    def setTokenFactory(self, factory: TokenFactory) -> None:
         self._input.tokenSource._factory = factory
 
     # The ATN with bypass alternatives is expensive to create so we create it
@@ -254,7 +270,7 @@ class Parser (Recognizer):
     # @throws UnsupportedOperationException if the current parser does not
     # implement the {@link #getSerializedATN()} method.
     #
-    def getATNWithBypassAlts(self):
+    def getATNWithBypassAlts(self) -> ATN:
         serializedAtn = self.getSerializedATN()
         if serializedAtn is None:
             raise UnsupportedOperationException("The current parser does not support an ATN with bypass alternatives.")
@@ -276,7 +292,7 @@ class Parser (Recognizer):
     # String id = m.get("ID");
     # </pre>
     #
-    def compileParseTreePattern(self, pattern:str, patternRuleIndex:int, lexer:Lexer = None):
+    def compileParseTreePattern(self, pattern: str, patternRuleIndex: int, lexer: Lexer | None = None) -> ParseTreePatternMatcher:
         if lexer is None:
             if self.getTokenStream() is not None:
                 tokenSource = self.getTokenStream().tokenSource
@@ -289,17 +305,17 @@ class Parser (Recognizer):
         return m.compile(pattern, patternRuleIndex)
 
 
-    def getInputStream(self):
+    def getInputStream(self) -> TokenStream:
         return self.getTokenStream()
 
-    def setInputStream(self, input:InputStream):
+    def setInputStream(self, input: InputStream) -> None:
         self.setTokenStream(input)
 
-    def getTokenStream(self):
+    def getTokenStream(self) -> TokenStream:
         return self._input
 
     # Set the token stream and reset the parser.#
-    def setTokenStream(self, input:TokenStream):
+    def setTokenStream(self, input: TokenStream) -> None:
         self._input = None
         self.reset()
         self._input = input
@@ -307,10 +323,10 @@ class Parser (Recognizer):
     # Match needs to return the current input symbol, which gets put
     #  into the label for the associated token ref; e.g., x=ID.
     #
-    def getCurrentToken(self):
+    def getCurrentToken(self) -> Token:
         return self._input.LT(1)
 
-    def notifyErrorListeners(self, msg:str, offendingToken:Token = None, e:RecognitionException = None):
+    def notifyErrorListeners(self, msg: str, offendingToken: Token | None = None, e: RecognitionException | None = None) -> None:
         if offendingToken is None:
             offendingToken = self.getCurrentToken()
         self._syntaxErrors += 1
@@ -340,7 +356,7 @@ class Parser (Recognizer):
     # {@link ParseTreeListener#visitErrorNode} is called on any parse
     # listeners.
     #
-    def consume(self):
+    def consume(self) -> Token:
         o = self.getCurrentToken()
         if o.type != Token.EOF:
             self.getInputStream().consume()
@@ -358,7 +374,7 @@ class Parser (Recognizer):
                         listener.visitTerminal(node)
         return o
 
-    def addContextToParseTree(self):
+    def addContextToParseTree(self) -> None:
         # add current context to parent if we have a parent
         if self._ctx.parentCtx is not None:
             self._ctx.parentCtx.addChild(self._ctx)
@@ -366,7 +382,7 @@ class Parser (Recognizer):
     # Always called by generated parsers upon entry to a rule. Access field
     # {@link #_ctx} get the current context.
     #
-    def enterRule(self, localctx:ParserRuleContext , state:int , ruleIndex:int):
+    def enterRule(self, localctx: ParserRuleContext, state: int, ruleIndex: int) -> None:
         self.state = state
         self._ctx = localctx
         self._ctx.start = self._input.LT(1)
@@ -375,7 +391,7 @@ class Parser (Recognizer):
         if self._parseListeners  is not None:
             self.triggerEnterRuleEvent()
 
-    def exitRule(self):
+    def exitRule(self) -> None:
         self._ctx.stop = self._input.LT(-1)
         # trigger event on _ctx, before it reverts to parent
         if self._parseListeners is not None:
@@ -383,7 +399,7 @@ class Parser (Recognizer):
         self.state = self._ctx.invokingState
         self._ctx = self._ctx.parentCtx
 
-    def enterOuterAlt(self, localctx:ParserRuleContext, altNum:int):
+    def enterOuterAlt(self, localctx: ParserRuleContext, altNum: int) -> None:
         localctx.setAltNumber(altNum)
         # if we have new localctx, make sure we replace existing ctx
         # that is previous child of parse tree
@@ -398,13 +414,13 @@ class Parser (Recognizer):
     # @return The precedence level for the top-most precedence rule, or -1 if
     # the parser context is not nested within a precedence rule.
     #
-    def getPrecedence(self):
+    def getPrecedence(self) -> int:
         if len(self._precedenceStack)==0:
             return -1
         else:
             return self._precedenceStack[-1]
 
-    def enterRecursionRule(self, localctx:ParserRuleContext, state:int, ruleIndex:int, precedence:int):
+    def enterRecursionRule(self, localctx: ParserRuleContext, state: int, ruleIndex: int, precedence: int) -> None:
         self.state = state
         self._precedenceStack.append(precedence)
         self._ctx = localctx
@@ -415,7 +431,7 @@ class Parser (Recognizer):
     #
     # Like {@link #enterRule} but for recursive rules.
     #
-    def pushNewRecursionContext(self, localctx:ParserRuleContext, state:int, ruleIndex:int):
+    def pushNewRecursionContext(self, localctx: ParserRuleContext, state: int, ruleIndex: int) -> None:
         previous = self._ctx
         previous.parentCtx = localctx
         previous.invokingState = state
@@ -429,7 +445,7 @@ class Parser (Recognizer):
         if self._parseListeners is not None:
             self.triggerEnterRuleEvent() # simulates rule entry for left-recursive rules
 
-    def unrollRecursionContexts(self, parentCtx:ParserRuleContext):
+    def unrollRecursionContexts(self, parentCtx: ParserRuleContext) -> None:
         self._precedenceStack.pop()
         self._ctx.stop = self._input.LT(-1)
         retCtx = self._ctx # save current ctx (return value)
@@ -448,7 +464,7 @@ class Parser (Recognizer):
             # add return ctx into invoking rule's tree
             parentCtx.addChild(retCtx)
 
-    def getInvokingContext(self, ruleIndex:int):
+    def getInvokingContext(self, ruleIndex: int) -> ParserRuleContext | None:
         ctx = self._ctx
         while ctx is not None:
             if ctx.getRuleIndex() == ruleIndex:
@@ -457,10 +473,10 @@ class Parser (Recognizer):
         return None
 
 
-    def precpred(self, localctx:RuleContext , precedence:int):
+    def precpred(self, localctx: RuleContext, precedence: int) -> bool:
         return precedence >= self._precedenceStack[-1]
 
-    def inContext(self, context:str):
+    def inContext(self, context: str) -> bool:
         # TODO: useful in parser?
         return False
 
@@ -478,7 +494,7 @@ class Parser (Recognizer):
     # @return {@code true} if {@code symbol} can follow the current state in
     # the ATN, otherwise {@code false}.
     #
-    def isExpectedToken(self, symbol:int):
+    def isExpectedToken(self, symbol: int) -> bool:
         atn = self._interp.atn
         ctx = self._ctx
         s = atn.states[self.state]
@@ -507,16 +523,16 @@ class Parser (Recognizer):
     #
     # @see ATN#getExpectedTokens(int, RuleContext)
     #
-    def getExpectedTokens(self):
+    def getExpectedTokens(self) -> IntervalSet:
         return self._interp.atn.getExpectedTokens(self.state, self._ctx)
 
-    def getExpectedTokensWithinCurrentRule(self):
+    def getExpectedTokensWithinCurrentRule(self) -> IntervalSet:
         atn = self._interp.atn
         s = atn.states[self.state]
         return atn.nextTokens(s)
 
     # Get a rule's index (i.e., {@code RULE_ruleName} field) or -1 if not found.#
-    def getRuleIndex(self, ruleName:str):
+    def getRuleIndex(self, ruleName: str) -> int:
         ruleIndex = self.getRuleIndexMap().get(ruleName, None)
         if ruleIndex is not None:
             return ruleIndex
@@ -530,7 +546,7 @@ class Parser (Recognizer):
     #
     #  this is very useful for error messages.
     #
-    def getRuleInvocationStack(self, p:RuleContext=None):
+    def getRuleInvocationStack(self, p: RuleContext | None = None) -> list[str]:
         if p is None:
             p = self._ctx
         stack = list()
@@ -545,11 +561,11 @@ class Parser (Recognizer):
         return stack
 
     # For debugging and other purposes.#
-    def getDFAStrings(self):
+    def getDFAStrings(self) -> list[str]:
         return [ str(dfa) for dfa in self._interp.decisionToDFA]
 
     # For debugging and other purposes.#
-    def dumpDFA(self):
+    def dumpDFA(self) -> None:
         seenOne = False
         for i in range(0, len(self._interp.decisionToDFA)):
             dfa = self._interp.decisionToDFA[i]
@@ -561,13 +577,13 @@ class Parser (Recognizer):
                 seenOne = True
 
 
-    def getSourceName(self):
+    def getSourceName(self) -> str:
         return self._input.sourceName
 
     # During a parse is sometimes useful to listen in on the rule entry and exit
     #  events as well as token matches. self is for quick and dirty debugging.
     #
-    def setTrace(self, trace:bool):
+    def setTrace(self, trace: bool) -> None:
         if not trace:
             self.removeParseListener(self._tracer)
             self._tracer = None
