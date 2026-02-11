@@ -1,13 +1,14 @@
 # Generated from XPathLexer.g4 by ANTLR 4.13.1
 #  with some modifications to fix type checkers (to be fixed in template later)
 
+from __future__ import annotations
 from antlr4 import *
 from io import StringIO
 import sys
 from typing import TextIO
 
 
-def serializedATN():
+def serializedATN() -> list[int]:
     return [
         4,0,8,50,6,-1,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,
         6,7,6,2,7,7,7,1,0,1,0,1,0,1,1,1,1,1,2,1,2,1,3,1,3,1,4,1,4,5,4,29,
@@ -60,17 +61,17 @@ class XPathLexer(Lexer):
 
     grammarFileName = "XPathLexer.g4"
 
-    def __init__(self, input=None, output:TextIO = sys.stdout):
+    def __init__(self, input=None, output: TextIO = sys.stdout) -> None:
         super().__init__(input, output)
         self.checkVersion("4.13.1")
-        self._interp = LexerATNSimulator(self, self.atn, self.decisionsToDFA, PredictionContextCache())
-        self._actions = None
-        self._predicates = None
+        self._interp: LexerATNSimulator = LexerATNSimulator(self, self.atn, self.decisionsToDFA, PredictionContextCache())
+        self._actions: dict[int, callable] | None = None
+        self._predicates: None = None
 
 
-    def action(self, localctx:RuleContext, ruleIndex:int, actionIndex:int):
+    def action(self, localctx: RuleContext, ruleIndex: int, actionIndex: int) -> None:
         if self._actions is None:
-            actions = dict()
+            actions: dict[int, callable] = dict()
             actions[4] = self.ID_action 
             self._actions = actions
         action = self._actions.get(ruleIndex, None)
@@ -80,7 +81,7 @@ class XPathLexer(Lexer):
             raise Exception("No registered action for:" + str(ruleIndex))
 
 
-    def ID_action(self, localctx:RuleContext , actionIndex:int):
+    def ID_action(self, localctx: RuleContext, actionIndex: int) -> None:
         if actionIndex == 0:
 
                             char = self.text[0]
