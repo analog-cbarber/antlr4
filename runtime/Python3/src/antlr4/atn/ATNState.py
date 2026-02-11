@@ -64,32 +64,45 @@
 # <embed src="images/OptionalNonGreedy.svg" type="image/svg+xml"/>
 #
 
+from __future__ import annotations
+from typing import TYPE_CHECKING, Any
 from ..atn.Transition import Transition
 
-INITIAL_NUM_TRANSITIONS = 4
+if TYPE_CHECKING:
+    from ..atn.ATN import ATN
+    from ..IntervalSet import IntervalSet
+
+INITIAL_NUM_TRANSITIONS: int = 4
 
 class ATNState(object):
     __slots__ = (
         'atn', 'stateNumber', 'stateType', 'ruleIndex', 'epsilonOnlyTransitions',
         'transitions', 'nextTokenWithinRule',
     )
+    atn: ATN | None
+    stateNumber: int
+    stateType: int | None
+    ruleIndex: int
+    epsilonOnlyTransitions: bool
+    transitions: list[Transition]
+    nextTokenWithinRule: IntervalSet | None
 
     # constants for serialization
-    INVALID_TYPE = 0
-    BASIC = 1
-    RULE_START = 2
-    BLOCK_START = 3
-    PLUS_BLOCK_START = 4
-    STAR_BLOCK_START = 5
-    TOKEN_START = 6
-    RULE_STOP = 7
-    BLOCK_END = 8
-    STAR_LOOP_BACK = 9
-    STAR_LOOP_ENTRY = 10
-    PLUS_LOOP_BACK = 11
-    LOOP_END = 12
+    INVALID_TYPE: int = 0
+    BASIC: int = 1
+    RULE_START: int = 2
+    BLOCK_START: int = 3
+    PLUS_BLOCK_START: int = 4
+    STAR_BLOCK_START: int = 5
+    TOKEN_START: int = 6
+    RULE_STOP: int = 7
+    BLOCK_END: int = 8
+    STAR_LOOP_BACK: int = 9
+    STAR_LOOP_ENTRY: int = 10
+    PLUS_LOOP_BACK: int = 11
+    LOOP_END: int = 12
 
-    serializationNames = [
+    serializationNames: list[str] = [
             "INVALID",
             "BASIC",
             "RULE_START",
@@ -104,9 +117,9 @@ class ATNState(object):
             "PLUS_LOOP_BACK",
             "LOOP_END" ]
 
-    INVALID_STATE_NUMBER = -1
+    INVALID_STATE_NUMBER: int = -1
 
-    def __init__(self):
+    def __init__(self) -> None:
         # Which ATN are we in?
         self.atn = None
         self.stateNumber = ATNState.INVALID_STATE_NUMBER
@@ -118,22 +131,22 @@ class ATNState(object):
         # Used to cache lookahead during parsing, not used during construction
         self.nextTokenWithinRule = None
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return self.stateNumber
 
-    def __eq__(self, other):
+    def __eq__(self, other: Any) -> bool:
         return isinstance(other, ATNState) and self.stateNumber==other.stateNumber
 
-    def onlyHasEpsilonTransitions(self):
+    def onlyHasEpsilonTransitions(self) -> bool:
         return self.epsilonOnlyTransitions
 
-    def isNonGreedyExitState(self):
+    def isNonGreedyExitState(self) -> bool:
         return False
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.stateNumber)
 
-    def addTransition(self, trans:Transition, index:int=-1):
+    def addTransition(self, trans: Transition, index: int = -1) -> None:
         if len(self.transitions)==0:
             self.epsilonOnlyTransitions = trans.isEpsilon
         elif self.epsilonOnlyTransitions != trans.isEpsilon:
@@ -146,14 +159,17 @@ class ATNState(object):
 
 class BasicState(ATNState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.BASIC
 
 
 class DecisionState(ATNState):
     __slots__ = ('decision', 'nonGreedy')
-    def __init__(self):
+    decision: int
+    nonGreedy: bool
+    
+    def __init__(self) -> None:
         super().__init__()
         self.decision = -1
         self.nonGreedy = False
@@ -161,22 +177,24 @@ class DecisionState(ATNState):
 #  The start of a regular {@code (...)} block.
 class BlockStartState(DecisionState):
     __slots__ = 'endState'
+    endState: BlockEndState | None
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.endState = None
 
 class BasicBlockStartState(BlockStartState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.BLOCK_START
 
 # Terminal node of a simple {@code (a|b|c)} block.
 class BlockEndState(ATNState):
     __slots__ = 'startState'
+    startState: BlockStartState | None
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.BLOCK_END
         self.startState = None
@@ -188,14 +206,16 @@ class BlockEndState(ATNState):
 #
 class RuleStopState(ATNState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.RULE_STOP
 
 class RuleStartState(ATNState):
     __slots__ = ('stopState', 'isPrecedenceRule')
+    stopState: RuleStopState | None
+    isPrecedenceRule: bool
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.RULE_START
         self.stopState = None
@@ -206,7 +226,7 @@ class RuleStartState(ATNState):
 #
 class PlusLoopbackState(DecisionState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.PLUS_LOOP_BACK
 
@@ -217,8 +237,9 @@ class PlusLoopbackState(DecisionState):
 #
 class PlusBlockStartState(BlockStartState):
     __slots__ = 'loopBackState'
+    loopBackState: PlusLoopbackState | None
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.PLUS_BLOCK_START
         self.loopBackState = None
@@ -226,21 +247,23 @@ class PlusBlockStartState(BlockStartState):
 # The block that begins a closure loop.
 class StarBlockStartState(BlockStartState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.STAR_BLOCK_START
 
 class StarLoopbackState(ATNState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.STAR_LOOP_BACK
 
 
 class StarLoopEntryState(DecisionState):
     __slots__ = ('loopBackState', 'isPrecedenceDecision')
+    loopBackState: StarLoopbackState | None
+    isPrecedenceDecision: bool | None
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.STAR_LOOP_ENTRY
         self.loopBackState = None
@@ -250,8 +273,9 @@ class StarLoopEntryState(DecisionState):
 # Mark the end of a * or + loop.
 class LoopEndState(ATNState):
     __slots__ = 'loopBackState'
+    loopBackState: ATNState | None
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.LOOP_END
         self.loopBackState = None
@@ -259,6 +283,6 @@ class LoopEndState(ATNState):
 # The Tokens rule start state linking to each lexer rule start state */
 class TokensStartState(DecisionState):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.stateType = self.TOKEN_START
