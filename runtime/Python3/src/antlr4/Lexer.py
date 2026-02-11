@@ -8,6 +8,8 @@
 #  uses simplified match() and error recovery mechanisms in the interest
 #  of speed.
 #/
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from io import StringIO
 
 import sys
@@ -19,6 +21,9 @@ from .InputStream import InputStream
 from .Recognizer import Recognizer
 from .Token import Token
 from .error.Errors import IllegalStateException, LexerNoViableAltException, RecognitionException
+
+if TYPE_CHECKING:
+    from .CommonTokenFactory import TokenFactory
 
 class TokenSource(object):
 
@@ -41,14 +46,30 @@ class Lexer(Recognizer, TokenSource):
     MIN_CHAR_VALUE = 0x0000
     MAX_CHAR_VALUE = 0x10FFFF
 
-    def __init__(self, input:InputStream, output:TextIO = sys.stdout):
+    _input: InputStream
+    _output: TextIO
+    _factory: TokenFactory
+    _tokenFactorySourcePair: tuple[Lexer, InputStream]
+    _token: Token | None
+    _tokenStartCharIndex: int
+    _tokenStartLine: int
+    _tokenStartColumn: int
+    _hitEOF: bool
+    _channel: int
+    _type: int
+    _modeStack: list[int]
+    _mode: int
+    _text: str | None
+    _interp: LexerATNSimulator
+
+    def __init__(self, input: InputStream, output: TextIO = sys.stdout) -> None:
         super().__init__()
         self._input = input
         self._output = output
         self._factory = CommonTokenFactory.DEFAULT
         self._tokenFactorySourcePair = (self, input)
 
-        self._interp = None # child classes must populate this
+        self._interp = None  # type: ignore[assignment]  # child classes must populate this
 
         # The goal of all lexer rules/methods is to create a token object.
         #  self is an instance variable as multiple rules may collaborate to
@@ -89,7 +110,7 @@ class Lexer(Recognizer, TokenSource):
         self._text = None
 
 
-    def reset(self):
+    def reset(self) -> None:
         # wack Lexer state variables
         if self._input is not None:
             self._input.seek(0) # rewind the input
@@ -109,7 +130,7 @@ class Lexer(Recognizer, TokenSource):
 
     # Return a token from self source; i.e., match a token on the char
     #  stream.
-    def nextToken(self):
+    def nextToken(self) -> Token:
         if self._input is None:
             raise IllegalStateException("nextToken requires a non-null input stream.")
 
@@ -120,7 +141,7 @@ class Lexer(Recognizer, TokenSource):
             while True:
                 if self._hitEOF:
                     self.emitEOF()
-                    return self._token
+                    return self._token  # type: ignore[return-value]
                 self._token = None
                 self._channel = Token.DEFAULT_CHANNEL
                 self._tokenStartCharIndex = self._input.index
@@ -136,20 +157,20 @@ class Lexer(Recognizer, TokenSource):
                     except LexerNoViableAltException as e:
                         self.notifyListeners(e)		# report error
                         self.recover(e)
-                    if self._input.LA(1)==Token.EOF:
+                    if self._input.LA(1) == Token.EOF:
                         self._hitEOF = True
                     if self._type == Token.INVALID_TYPE:
                         self._type = ttype
                     if self._type == self.SKIP:
                         continueOuter = True
                         break
-                    if self._type!=self.MORE:
+                    if self._type != self.MORE:
                         break
                 if continueOuter:
                     continue
                 if self._token is None:
                     self.emit()
-                return self._token
+                return self._token  # type: ignore[return-value]
         finally:
             # make sure we release marker after match or
             # unbuffered char stream will keep buffering
@@ -161,44 +182,44 @@ class Lexer(Recognizer, TokenSource):
     #  if token==null at end of any token rule, it creates one for you
     #  and emits it.
     #/
-    def skip(self):
+    def skip(self) -> None:
         self._type = self.SKIP
 
-    def more(self):
+    def more(self) -> None:
         self._type = self.MORE
 
-    def mode(self, m:int):
+    def mode(self, m: int) -> None:
         self._mode = m
 
-    def pushMode(self, m:int):
+    def pushMode(self, m: int) -> None:
         if self._interp.debug:
             print("pushMode " + str(m), file=self._output)
         self._modeStack.append(self._mode)
         self.mode(m)
 
-    def popMode(self):
-        if len(self._modeStack)==0:
+    def popMode(self) -> int:
+        if len(self._modeStack) == 0:
             raise Exception("Empty Stack")
         if self._interp.debug:
             print("popMode back to "+ self._modeStack[:-1], file=self._output)
-        self.mode( self._modeStack.pop() )
+        self.mode(self._modeStack.pop())
         return self._mode
 
     # Set the char stream and reset the lexer#/
     @property
-    def inputStream(self):
+    def inputStream(self) -> InputStream:
         return self._input
 
     @inputStream.setter
-    def inputStream(self, input:InputStream):
-        self._input = None
-        self._tokenFactorySourcePair = (self, self._input)
+    def inputStream(self, input: InputStream) -> None:
+        self._input = None  # type: ignore[assignment]
+        self._tokenFactorySourcePair = (self, self._input)  # type: ignore[assignment]
         self.reset()
         self._input = input
         self._tokenFactorySourcePair = (self, self._input)
 
     @property
-    def sourceName(self):
+    def sourceName(self) -> str:
         return self._input.sourceName
 
     # By default does not support multiple emits per nextToken invocation
@@ -206,7 +227,7 @@ class Lexer(Recognizer, TokenSource):
     #  and getToken (to push tokens into a list and pull from that list
     #  rather than a single variable as self implementation does).
     #/
-    def emitToken(self, token:Token):
+    def emitToken(self, token: Token) -> None:
         self._token = token
 
     # The standard method called to automatically emit a token at the
@@ -215,52 +236,52 @@ class Lexer(Recognizer, TokenSource):
     #  use that to set the token's text.  Override self method to emit
     #  custom Token objects or provide a new factory.
     #/
-    def emit(self):
+    def emit(self) -> Token:
         t = self._factory.create(self._tokenFactorySourcePair, self._type, self._text, self._channel, self._tokenStartCharIndex,
-                                 self.getCharIndex()-1, self._tokenStartLine, self._tokenStartColumn)
+                                 self.getCharIndex() - 1, self._tokenStartLine, self._tokenStartColumn)
         self.emitToken(t)
         return t
 
-    def emitEOF(self):
+    def emitEOF(self) -> Token:
         cpos = self.column
         lpos = self.line
         eof = self._factory.create(self._tokenFactorySourcePair, Token.EOF, None, Token.DEFAULT_CHANNEL, self._input.index,
-                                   self._input.index-1, lpos, cpos)
+                                   self._input.index - 1, lpos, cpos)
         self.emitToken(eof)
         return eof
 
     @property
-    def type(self):
+    def type(self) -> int:
         return self._type
 
     @type.setter
-    def type(self, type:int):
+    def type(self, type: int) -> None:
         self._type = type
 
     @property
-    def line(self):
+    def line(self) -> int:
         return self._interp.line
 
     @line.setter
-    def line(self, line:int):
+    def line(self, line: int) -> None:
         self._interp.line = line
 
     @property
-    def column(self):
+    def column(self) -> int:
         return self._interp.column
 
     @column.setter
-    def column(self, column:int):
+    def column(self, column: int) -> None:
         self._interp.column = column
 
     # What is the index of the current character of lookahead?#/
-    def getCharIndex(self):
+    def getCharIndex(self) -> int:
         return self._input.index
 
     # Return the text matched so far for the current token or any
     #  text override.
     @property
-    def text(self):
+    def text(self) -> str:
         if self._text is not None:
             return self._text
         else:
@@ -269,21 +290,21 @@ class Lexer(Recognizer, TokenSource):
     # Set the complete text of self token; it wipes any previous
     #  changes to the text.
     @text.setter
-    def text(self, txt:str):
+    def text(self, txt: str) -> None:
         self._text = txt
 
     # Return a list of all Token objects in input char stream.
     #  Forces load of all tokens. Does not include EOF token.
     #/
-    def getAllTokens(self):
+    def getAllTokens(self) -> list[Token]:
         tokens = []
         t = self.nextToken()
-        while t.type!=Token.EOF:
+        while t.type != Token.EOF:
             tokens.append(t)
             t = self.nextToken()
         return tokens
 
-    def notifyListeners(self, e:LexerNoViableAltException):
+    def notifyListeners(self, e: LexerNoViableAltException) -> None:
         start = self._tokenStartCharIndex
         stop = self._input.index
         text = self._input.getText(start, stop)
@@ -291,25 +312,25 @@ class Lexer(Recognizer, TokenSource):
         listener = self.getErrorListenerDispatch()
         listener.syntaxError(self, None, self._tokenStartLine, self._tokenStartColumn, msg, e)
 
-    def getErrorDisplay(self, s:str):
+    def getErrorDisplay(self, s: str) -> str:
         with StringIO() as buf:
             for c in s:
                 buf.write(self.getErrorDisplayForChar(c))
             return buf.getvalue()
 
-    def getErrorDisplayForChar(self, c:str):
-        if ord(c[0])==Token.EOF:
+    def getErrorDisplayForChar(self, c: str) -> str:
+        if ord(c[0]) == Token.EOF:
             return "<EOF>"
-        elif c=='\n':
+        elif c == '\n':
             return "\\n"
-        elif c=='\t':
+        elif c == '\t':
             return "\\t"
-        elif c=='\r':
+        elif c == '\r':
             return "\\r"
         else:
             return c
 
-    def getCharErrorDisplay(self, c:str):
+    def getCharErrorDisplay(self, c: str) -> str:
         return "'" + self.getErrorDisplayForChar(c) + "'"
 
     # Lexers can normally match any char in it's vocabulary after matching
@@ -317,7 +338,7 @@ class Lexer(Recognizer, TokenSource):
     #  it all works out.  You can instead use the rule invocation stack
     #  to do sophisticated error recovery if you are in a fragment rule.
     #/
-    def recover(self, re:RecognitionException):
+    def recover(self, re: RecognitionException) -> None:
         if self._input.LA(1) != Token.EOF:
             if isinstance(re, LexerNoViableAltException):
                     # skip a char and try again
