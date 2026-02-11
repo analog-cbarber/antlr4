@@ -3,7 +3,9 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 
-from ..PredictionContext import merge
+from __future__ import annotations
+from typing import TYPE_CHECKING, Iterator
+from ..PredictionContext import merge, PredictionContext
 from ..Utils import str_list
 from ..atn.ATN import ATN
 from ..atn.ATNConfig import ATNConfig
@@ -17,6 +19,10 @@ from functools import reduce
 # /
 from io import StringIO
 
+if TYPE_CHECKING:
+    from ..atn.ATNState import ATNState
+    from ..atn.ATNSimulator import ATNSimulator
+
 ATNSimulator = None
 
 class ATNConfigSet(object):
@@ -25,6 +31,16 @@ class ATNConfigSet(object):
         'conflictingAlts', 'hasSemanticContext', 'dipsIntoOuterContext',
         'cachedHashCode'
     )
+    
+    configLookup: dict[int, list[ATNConfig]] | None
+    fullCtx: bool
+    readonly: bool
+    configs: list[ATNConfig]
+    uniqueAlt: int
+    conflictingAlts: set[int] | None
+    hasSemanticContext: bool
+    dipsIntoOuterContext: bool
+    cachedHashCode: int
 
     #
     # The reason that we need this is because we don't want the hash map to use
@@ -33,7 +49,7 @@ class ATNConfigSet(object):
     # the number of objects associated with ATNConfigs. The other solution is to
     # use a hash table that lets us specify the equals/hashcode operation.
 
-    def __init__(self, fullCtx:bool=True):
+    def __init__(self, fullCtx: bool = True) -> None:
         # All configs but hashed by (s, i, _, pi) not including context. Wiped out
         # when we go readonly as this set becomes a DFA state.
         self.configLookup = dict()
@@ -62,7 +78,7 @@ class ATNConfigSet(object):
 
         self.cachedHashCode = -1
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[ATNConfig]:
         return self.configs.__iter__()
 
     # Adding a new config means merging contexts with existing configs for
@@ -74,7 +90,7 @@ class ATNConfigSet(object):
     # <p>This method updates {@link #dipsIntoOuterContext} and
     # {@link #hasSemanticContext} when necessary.</p>
     #/
-    def add(self, config:ATNConfig, mergeCache=None):
+    def add(self, config: ATNConfig, mergeCache: dict[tuple[PredictionContext, PredictionContext], PredictionContext] | None = None) -> bool:
         if self.readonly:
             raise Exception("This set is readonly")
         if config.semanticContext is not SemanticContext.NONE:
@@ -99,7 +115,7 @@ class ATNConfigSet(object):
         existing.context = merged # replace context; no need to alt mapping
         return True
 
-    def getOrAdd(self, config:ATNConfig):
+    def getOrAdd(self, config: ATNConfig) -> ATNConfig:
         h = config.hashCodeForConfigSet()
         l = self.configLookup.get(h, None)
         if l is not None:
@@ -113,16 +129,16 @@ class ATNConfigSet(object):
             l.append(config)
         return config
 
-    def getStates(self):
+    def getStates(self) -> set[ATNState]:
         return set(c.state for c in self.configs)
 
-    def getPredicates(self):
+    def getPredicates(self) -> list[SemanticContext]:
         return list(cfg.semanticContext for cfg in self.configs if cfg.semanticContext!=SemanticContext.NONE)
 
-    def get(self, i:int):
+    def get(self, i: int) -> ATNConfig:
         return self.configs[i]
 
-    def optimizeConfigs(self, interpreter:ATNSimulator):
+    def optimizeConfigs(self, interpreter: ATNSimulator) -> None:
         if self.readonly:
             raise IllegalStateException("This set is readonly")
         if len(self.configs)==0:
@@ -130,12 +146,12 @@ class ATNConfigSet(object):
         for config in self.configs:
             config.context = interpreter.getCachedContext(config.context)
 
-    def addAll(self, coll:list):
+    def addAll(self, coll: list[ATNConfig]) -> bool:
         for c in coll:
             self.add(c)
         return False
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if self is other:
             return True
         elif not isinstance(other, ATNConfigSet):
@@ -151,23 +167,23 @@ class ATNConfigSet(object):
 
         return same
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         if self.readonly:
             if self.cachedHashCode == -1:
                 self.cachedHashCode = self.hashConfigs()
             return self.cachedHashCode
         return self.hashConfigs()
 
-    def hashConfigs(self):
+    def hashConfigs(self) -> int:
         return reduce(lambda h, cfg: hash((h, cfg)), self.configs, 0)
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.configs)
 
-    def isEmpty(self):
+    def isEmpty(self) -> bool:
         return len(self.configs)==0
 
-    def __contains__(self, config):
+    def __contains__(self, config: ATNConfig) -> bool:
         if self.configLookup is None:
             raise UnsupportedOperationException("This method is not implemented for readonly sets.")
         h = config.hashCodeForConfigSet()
@@ -178,18 +194,18 @@ class ATNConfigSet(object):
                     return True
         return False
 
-    def clear(self):
+    def clear(self) -> None:
         if self.readonly:
             raise IllegalStateException("This set is readonly")
         self.configs.clear()
         self.cachedHashCode = -1
         self.configLookup.clear()
 
-    def setReadonly(self, readonly:bool):
+    def setReadonly(self, readonly: bool) -> None:
         self.readonly = readonly
         self.configLookup = None # can't mod, no need for lookup cache
 
-    def __str__(self):
+    def __str__(self) -> str:
         with StringIO() as buf:
             buf.write(str_list(self.configs))
             if self.hasSemanticContext:
@@ -208,5 +224,5 @@ class ATNConfigSet(object):
 
 class OrderedATNConfigSet(ATNConfigSet):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
