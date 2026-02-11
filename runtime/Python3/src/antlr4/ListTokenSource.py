@@ -12,13 +12,26 @@
 # as the EOF token for every call to {@link #nextToken} after the end of the
 # list is reached. Otherwise, an EOF token will be created.</p>
 #
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
 from .CommonTokenFactory import CommonTokenFactory
 from .Lexer import TokenSource
 from .Token import Token
 
+if TYPE_CHECKING:
+    from .InputStream import InputStream
+    from .CommonTokenFactory import TokenFactory
+
 
 class ListTokenSource(TokenSource):
     __slots__ = ('tokens', 'sourceName', 'pos', 'eofToken', '_factory')
+
+    tokens: list[Token]
+    sourceName: str | None
+    pos: int
+    eofToken: Token | None
+    _factory: TokenFactory
 
     # Constructs a new {@link ListTokenSource} instance from the specified
     # collection of {@link Token} objects and source name.
@@ -32,7 +45,7 @@ class ListTokenSource(TokenSource):
     #
     # @exception NullPointerException if {@code tokens} is {@code null}
     #
-    def __init__(self, tokens:list, sourceName:str=None):
+    def __init__(self, tokens: list[Token], sourceName: str | None = None) -> None:
         if tokens is None:
             raise ReferenceError("tokens cannot be null")
         self.tokens = tokens
@@ -51,7 +64,7 @@ class ListTokenSource(TokenSource):
     # {@inheritDoc}
     #
     @property
-    def column(self):
+    def column(self) -> int:
         if self.pos < len(self.tokens):
             return self.tokens[self.pos].column
         elif self.eofToken is not None:
@@ -74,7 +87,7 @@ class ListTokenSource(TokenSource):
     #
     # {@inheritDoc}
     #
-    def nextToken(self):
+    def nextToken(self) -> Token:
         if self.pos >= len(self.tokens):
             if self.eofToken is None:
                 start = -1
@@ -96,7 +109,7 @@ class ListTokenSource(TokenSource):
     # {@inheritDoc}
     #
     @property
-    def line(self):
+    def line(self) -> int:
         if self.pos < len(self.tokens):
             return self.tokens[self.pos].line
         elif self.eofToken is not None:
@@ -120,7 +133,7 @@ class ListTokenSource(TokenSource):
     #
     # {@inheritDoc}
     #
-    def getInputStream(self):
+    def getInputStream(self) -> InputStream | None:
         if self.pos < len(self.tokens):
             return self.tokens[self.pos].getInputStream()
         elif self.eofToken is not None:
@@ -134,7 +147,7 @@ class ListTokenSource(TokenSource):
     #
     # {@inheritDoc}
     #
-    def getSourceName(self):
+    def getSourceName(self) -> str:
         if self.sourceName is not None:
             return self.sourceName
         inputStream = self.getInputStream()
