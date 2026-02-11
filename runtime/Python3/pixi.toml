@@ -106,3 +106,7 @@ rm -rf build/ dist/ src/antlr4.egg-info/ src/**/*.so src/**/*.c src/**/__pycache
 description = "Clean all artifacts including pixi environment"
 depends-on = ["clean"]
 cmd = "rm -rf .pixi/"
+
+[dependencies]
+mypy = ">=1.19.1"
+pyright = ">=1.1.408"
