@@ -8,13 +8,24 @@
 # A pattern like {@code <ID> = <expr>;} converted to a {@link ParseTree} by
 # {@link ParseTreePatternMatcher#compile(String, int)}.
 #
-from ..tree.ParseTreePatternMatcher import ParseTreePatternMatcher
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
 from ..tree.Tree import ParseTree
 from ..xpath.XPathLexer import XPathLexer
+
+if TYPE_CHECKING:
+    from ..tree.ParseTreePatternMatcher import ParseTreePatternMatcher
+    from ..tree.ParseTreeMatch import ParseTreeMatch
 
 
 class ParseTreePattern(object):
     __slots__ = ('matcher', 'patternRuleIndex', 'pattern', 'patternTree')
+    
+    matcher: ParseTreePatternMatcher
+    patternRuleIndex: int
+    pattern: str
+    patternTree: ParseTree
 
     # Construct a new instance of the {@link ParseTreePattern} class.
     #
@@ -25,7 +36,7 @@ class ParseTreePattern(object):
     # tree pattern.
     # @param patternTree The tree pattern in {@link ParseTree} form.
     #
-    def __init__(self, matcher:ParseTreePatternMatcher, pattern:str, patternRuleIndex:int , patternTree:ParseTree):
+    def __init__(self, matcher: ParseTreePatternMatcher, pattern: str, patternRuleIndex: int, patternTree: ParseTree) -> None:
         self.matcher = matcher
         self.patternRuleIndex = patternRuleIndex
         self.pattern = pattern
@@ -39,8 +50,8 @@ class ParseTreePattern(object):
     # match operation. The {@link ParseTreeMatch#succeeded()} method can be
     # used to determine whether or not the match was successful.
     #
-    def match(self, tree:ParseTree):
-        return self.matcher.match(tree, self)
+    def match(self, tree: ParseTree) -> ParseTreeMatch:
+        return self.matcher.matchPattern(tree, self)
 
     #
     # Determine whether or not a parse tree matches this tree pattern.
@@ -49,8 +60,8 @@ class ParseTreePattern(object):
     # @return {@code true} if {@code tree} is a match for the current tree
     # pattern; otherwise, {@code false}.
     #
-    def matches(self, tree:ParseTree):
-        return self.matcher.match(tree, self).succeeded()
+    def matches(self, tree: ParseTree) -> bool:
+        return self.matcher.matchPattern(tree, self).succeeded()
 
     # Find all nodes using XPath and then try to match those subtrees against
     # this tree pattern.
@@ -62,7 +73,8 @@ class ParseTreePattern(object):
     # successful matches. Unsuccessful matches are omitted from the result,
     # regardless of the reason for the failure.
     #
-    def findAll(self, tree:ParseTree, xpath:str):
+    def findAll(self, tree: ParseTree, xpath: str) -> list[ParseTreeMatch]:
+        from ..xpath.XPath import XPath
         subtrees = XPath.findAll(tree, xpath, self.matcher.parser)
         matches = list()
         for t in subtrees:

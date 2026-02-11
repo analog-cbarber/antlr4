@@ -8,13 +8,23 @@
 #
 # Represents the result of matching a {@link ParseTree} against a tree pattern.
 #
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
 from io import StringIO
-from ..tree.ParseTreePattern import ParseTreePattern
 from ..tree.Tree import ParseTree
+
+if TYPE_CHECKING:
+    from ..tree.ParseTreePattern import ParseTreePattern
 
 
 class ParseTreeMatch(object):
     __slots__ = ('tree', 'pattern', 'labels', 'mismatchedNode')
+    
+    tree: ParseTree
+    pattern: ParseTreePattern
+    labels: dict[str, list[ParseTree]]
+    mismatchedNode: ParseTree | None
     #
     # Constructs a new instance of {@link ParseTreeMatch} from the specified
     # parse tree and pattern.
@@ -30,7 +40,7 @@ class ParseTreeMatch(object):
     # @exception IllegalArgumentException if {@code pattern} is {@code null}
     # @exception IllegalArgumentException if {@code labels} is {@code null}
     #
-    def __init__(self, tree:ParseTree, pattern:ParseTreePattern, labels:dict, mismatchedNode:ParseTree):
+    def __init__(self, tree: ParseTree, pattern: ParseTreePattern, labels: dict[str, list[ParseTree]], mismatchedNode: ParseTree | None) -> None:
         if tree is None:
             raise Exception("tree cannot be null")
         if pattern is None:
@@ -58,7 +68,7 @@ class ParseTreeMatch(object):
     # @return The last {@link ParseTree} to match a tag with the specified
     # label, or {@code null} if no parse tree matched a tag with the label.
     #
-    def get(self, label:str):
+    def get(self, label: str) -> ParseTree | None:
         parseTrees = self.labels.get(label, None)
         if parseTrees is None or len(parseTrees)==0:
             return None
@@ -88,7 +98,7 @@ class ParseTreeMatch(object):
     # the specified {@code label}. If no nodes matched the label, an empty list
     # is returned.
     #
-    def getAll(self, label:str):
+    def getAll(self, label: str) -> list[ParseTree]:
         nodes = self.labels.get(label, None)
         if nodes is None:
             return list()
@@ -102,13 +112,13 @@ class ParseTreeMatch(object):
     # @return {@code true} if the match operation succeeded; otherwise,
     # {@code false}.
     #
-    def succeeded(self):
+    def succeeded(self) -> bool:
         return self.mismatchedNode is None
 
     #
     # {@inheritDoc}
     #
-    def __str__(self):
+    def __str__(self) -> str:
         with StringIO() as buf:
             buf.write("Match ")
             buf.write("succeeded" if self.succeeded() else "failed")

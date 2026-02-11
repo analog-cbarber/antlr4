@@ -61,6 +61,9 @@
 # {@link #setDelimiters}. You must escape both start and stop strings
 # {@code \<} and {@code \>}.</p>
 #
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
 from ..CommonTokenStream import CommonTokenStream
 from ..InputStream import InputStream
 from ..ParserRuleContext import ParserRuleContext
@@ -69,18 +72,19 @@ from ..ListTokenSource import ListTokenSource
 from ..Token import Token
 from ..error.ErrorStrategy import BailErrorStrategy
 from ..error.Errors import RecognitionException, ParseCancellationException
-from ..tree.Chunk import TagChunk, TextChunk
+from ..tree.Chunk import TagChunk, TextChunk, Chunk
 from ..tree.RuleTagToken import RuleTagToken
 from ..tree.TokenTagToken import TokenTagToken
 from ..tree.Tree import ParseTree, TerminalNode, RuleNode
 
-# need forward declaration
-Parser = None
-ParseTreePattern = None
+if TYPE_CHECKING:
+    from ..Parser import Parser
+    from ..tree.ParseTreePattern import ParseTreePattern
+    from ..tree.ParseTreeMatch import ParseTreeMatch
 
 class CannotInvokeStartRule(Exception):
 
-    def __init__(self, e:Exception):
+    def __init__(self, e: Exception) -> None:
         super().__init__(e)
 
 class StartRuleDoesNotConsumeFullPattern(Exception):
@@ -90,12 +94,18 @@ class StartRuleDoesNotConsumeFullPattern(Exception):
 
 class ParseTreePatternMatcher(object):
     __slots__ = ('lexer', 'parser', 'start', 'stop', 'escape')
+    
+    lexer: Lexer
+    parser: Parser
+    start: str
+    stop: str
+    escape: str
 
     # Constructs a {@link ParseTreePatternMatcher} or from a {@link Lexer} and
     # {@link Parser} object. The lexer input stream is altered for tokenizing
     # the tree patterns. The parser is used as a convenient mechanism to get
     # the grammar name, plus token, rule names.
-    def __init__(self, lexer:Lexer, parser:Parser):
+    def __init__(self, lexer: Lexer, parser: Parser) -> None:
         self.lexer = lexer
         self.parser = parser
         self.start = "<"
@@ -112,7 +122,7 @@ class ParseTreePatternMatcher(object):
     # @exception IllegalArgumentException if {@code start} is {@code null} or empty.
     # @exception IllegalArgumentException if {@code stop} is {@code null} or empty.
     #
-    def setDelimiters(self, start:str, stop:str, escapeLeft:str):
+    def setDelimiters(self, start: str, stop: str, escapeLeft: str) -> None:
         if start is None or len(start)==0:
             raise Exception("start cannot be null or empty")
         if stop is None or len(stop)==0:
@@ -122,14 +132,14 @@ class ParseTreePatternMatcher(object):
         self.escape = escapeLeft
 
     # Does {@code pattern} matched as rule {@code patternRuleIndex} match {@code tree}?#
-    def matchesRuleIndex(self, tree:ParseTree, pattern:str, patternRuleIndex:int):
+    def matchesRuleIndex(self, tree: ParseTree, pattern: str, patternRuleIndex: int) -> bool:
         p = self.compileTreePattern(pattern, patternRuleIndex)
-        return self.matches(tree, p)
+        return self.matchesPattern(tree, p)
 
     # Does {@code pattern} matched as rule patternRuleIndex match tree? Pass in a
     #  compiled pattern instead of a string representation of a tree pattern.
     #
-    def matchesPattern(self, tree:ParseTree, pattern:ParseTreePattern):
+    def matchesPattern(self, tree: ParseTree, pattern: ParseTreePattern) -> bool:
         mismatchedNode = self.matchImpl(tree, pattern.patternTree, dict())
         return mismatchedNode is None
 
@@ -138,7 +148,7 @@ class ParseTreePatternMatcher(object):
     # {@code tree} and return a {@link ParseTreeMatch} object that contains the
     # matched elements, or the node at which the match failed.
     #
-    def matchRuleIndex(self, tree:ParseTree, pattern:str, patternRuleIndex:int):
+    def matchRuleIndex(self, tree: ParseTree, pattern: str, patternRuleIndex: int) -> ParseTreeMatch:
         p = self.compileTreePattern(pattern, patternRuleIndex)
         return self.matchPattern(tree, p)
 
@@ -148,8 +158,8 @@ class ParseTreePatternMatcher(object):
     # node at which the match failed. Pass in a compiled pattern instead of a
     # string representation of a tree pattern.
     #
-    def matchPattern(self, tree:ParseTree, pattern:ParseTreePattern):
-        labels = dict()
+    def matchPattern(self, tree: ParseTree, pattern: ParseTreePattern) -> ParseTreeMatch:
+        labels: dict[str, list[ParseTree]] = dict()
         mismatchedNode = self.matchImpl(tree, pattern.patternTree, labels)
         from ..tree.ParseTreeMatch import ParseTreeMatch
         return ParseTreeMatch(tree, pattern, labels, mismatchedNode)
@@ -158,7 +168,7 @@ class ParseTreePatternMatcher(object):
     # For repeated use of a tree pattern, compile it to a
     # {@link ParseTreePattern} using this method.
     #
-    def compileTreePattern(self, pattern:str, patternRuleIndex:int):
+    def compileTreePattern(self, pattern: str, patternRuleIndex: int) -> ParseTreePattern:
         tokenList = self.tokenize(pattern)
         tokenSrc = ListTokenSource(tokenList)
         tokens = CommonTokenStream(tokenSrc)
@@ -192,7 +202,7 @@ class ParseTreePatternMatcher(object):
     # was successful. The specific node returned depends on the matching
     # algorithm used by the implementation, and may be overridden.
     #
-    def matchImpl(self, tree:ParseTree, patternTree:ParseTree, labels:dict):
+    def matchImpl(self, tree: ParseTree, patternTree: ParseTree, labels: dict[str, list[ParseTree]]) -> ParseTree | None:
         if tree is None:
             raise Exception("tree cannot be null")
         if patternTree is None:
@@ -256,7 +266,7 @@ class ParseTreePatternMatcher(object):
         # if nodes aren't both tokens or both rule nodes, can't match
         return tree
 
-    def map(self, labels, label, tree):
+    def map(self, labels: dict[str, list[ParseTree]], label: str, tree: ParseTree) -> None:
         v = labels.get(label, None)
         if v is None:
             v = list()
@@ -264,7 +274,7 @@ class ParseTreePatternMatcher(object):
         v.append(tree)
 
     # Is {@code t} {@code (expr <expr>)} subtree?#
-    def getRuleTagToken(self, tree:ParseTree):
+    def getRuleTagToken(self, tree: ParseTree) -> RuleTagToken | None:
         if isinstance( tree, RuleNode ):
             if tree.getChildCount()==1 and isinstance(tree.getChild(0), TerminalNode ):
                 c = tree.getChild(0)
@@ -272,7 +282,7 @@ class ParseTreePatternMatcher(object):
                     return c.symbol
         return None
 
-    def tokenize(self, pattern:str):
+    def tokenize(self, pattern: str) -> list[Token]:
         # split pattern into chunks: sea (raw input) and islands (<ID>, <expr>)
         chunks = self.split(pattern)
 
@@ -303,7 +313,7 @@ class ParseTreePatternMatcher(object):
         return tokens
 
     # Split {@code <ID> = <e:expr> ;} into 4 chunks for tokenizing by {@link #tokenize}.#
-    def split(self, pattern:str):
+    def split(self, pattern: str) -> list[Chunk]:
         p = 0
         n = len(pattern)
         chunks = list()
