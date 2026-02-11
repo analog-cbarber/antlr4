@@ -8,13 +8,19 @@
 # utility methods for analyzing configuration sets for conflicts and/or
 # ambiguities.
 
+from __future__ import annotations
 
 from enum import Enum
+from typing import TYPE_CHECKING
+
 from ..atn.ATN import ATN
 from ..atn.ATNConfig import ATNConfig
 from ..atn.ATNConfigSet import ATNConfigSet
 from ..atn.ATNState import RuleStopState
 from ..atn.SemanticContext import SemanticContext
+
+if TYPE_CHECKING:
+    from typing import ValuesView
 
 PredictionMode = None
 
@@ -173,7 +179,7 @@ class PredictionMode(Enum):
     # {@link ATNConfigSet} will merge everything ignoring predicates.</p>
     #
     @classmethod
-    def hasSLLConflictTerminatingPrediction(cls, mode:PredictionMode, configs:ATNConfigSet):
+    def hasSLLConflictTerminatingPrediction(cls, mode: PredictionMode, configs: ATNConfigSet) -> bool:
         # Configs in rule stop states indicate reaching the end of the decision
         # rule (local context) or end of start rule (full context). If all
         # configs meet this condition, then none of the configurations is able
@@ -209,7 +215,7 @@ class PredictionMode(Enum):
     # @return {@code true} if any configuration in {@code configs} is in a
     # {@link RuleStopState}, otherwise {@code false}
     @classmethod
-    def hasConfigInRuleStopState(cls, configs:ATNConfigSet):
+    def hasConfigInRuleStopState(cls, configs: ATNConfigSet) -> bool:
         return any(isinstance(cfg.state, RuleStopState) for cfg in configs)
 
     # Checks if all configurations in {@code configs} are in a
@@ -221,7 +227,7 @@ class PredictionMode(Enum):
     # @return {@code true} if all configurations in {@code configs} are in a
     # {@link RuleStopState}, otherwise {@code false}
     @classmethod
-    def allConfigsInRuleStopStates(cls, configs:ATNConfigSet):
+    def allConfigsInRuleStopStates(cls, configs: ATNConfigSet) -> bool:
         return all(isinstance(cfg.state, RuleStopState) for cfg in configs)
 
     #
@@ -366,7 +372,7 @@ class PredictionMode(Enum):
     # {@code A={{1,2}}} or {@code {{1,2},{1,2}}}, etc...</p>
     #
     @classmethod
-    def resolvesToJustOneViableAlt(cls, altsets:list):
+    def resolvesToJustOneViableAlt(cls, altsets: list[set[int]]) -> int:
         return cls.getSingleViableAlt(altsets)
 
     #
@@ -378,7 +384,7 @@ class PredictionMode(Enum):
     # {@link BitSet#cardinality cardinality} &gt; 1, otherwise {@code false}
     #
     @classmethod
-    def allSubsetsConflict(cls, altsets:list):
+    def allSubsetsConflict(cls, altsets: list[set[int]]) -> bool:
         return not cls.hasNonConflictingAltSet(altsets)
 
     #
@@ -390,7 +396,7 @@ class PredictionMode(Enum):
     # {@link BitSet#cardinality cardinality} 1, otherwise {@code false}
     #
     @classmethod
-    def hasNonConflictingAltSet(cls, altsets:list):
+    def hasNonConflictingAltSet(cls, altsets: list[set[int]]) -> bool:
         return any(len(alts) == 1 for alts in altsets)
 
     #
@@ -402,7 +408,7 @@ class PredictionMode(Enum):
     # {@link BitSet#cardinality cardinality} &gt; 1, otherwise {@code false}
     #
     @classmethod
-    def hasConflictingAltSet(cls, altsets:list):
+    def hasConflictingAltSet(cls, altsets: list[set[int]]) -> bool:
         return any(len(alts) > 1 for alts in altsets)
 
     #
@@ -413,7 +419,7 @@ class PredictionMode(Enum):
     # others, otherwise {@code false}
     #
     @classmethod
-    def allSubsetsEqual(cls, altsets:list):
+    def allSubsetsEqual(cls, altsets: list[set[int]]) -> bool:
         if not altsets:
             return True
         first = next(iter(altsets))
@@ -427,7 +433,7 @@ class PredictionMode(Enum):
     # @param altsets a collection of alternative subsets
     #
     @classmethod
-    def getUniqueAlt(cls, altsets:list):
+    def getUniqueAlt(cls, altsets: list[set[int]]) -> int:
         all = cls.getAlts(altsets)
         if len(all)==1:
             return next(iter(all))
@@ -441,7 +447,7 @@ class PredictionMode(Enum):
     # @return the set of represented alternatives in {@code altsets}
     #
     @classmethod
-    def getAlts(cls, altsets:list):
+    def getAlts(cls, altsets: list[set[int]]) -> set[int]:
         return set.union(*altsets)
 
     #
@@ -454,7 +460,7 @@ class PredictionMode(Enum):
     # </pre>
     #
     @classmethod
-    def getConflictingAltSubsets(cls, configs:ATNConfigSet):
+    def getConflictingAltSubsets(cls, configs: ATNConfigSet) -> ValuesView[set[int]]:
         configToAlts = dict()
         for c in configs:
             h = hash((c.state.stateNumber, c.context))
@@ -474,7 +480,7 @@ class PredictionMode(Enum):
     # </pre>
     #
     @classmethod
-    def getStateToAltMap(cls, configs:ATNConfigSet):
+    def getStateToAltMap(cls, configs: ATNConfigSet) -> dict[int, set[int]]:
         m = dict()
         for c in configs:
             alts = m.get(c.state, None)
@@ -485,11 +491,11 @@ class PredictionMode(Enum):
         return m
 
     @classmethod
-    def hasStateAssociatedWithOneAlt(cls, configs:ATNConfigSet):
+    def hasStateAssociatedWithOneAlt(cls, configs: ATNConfigSet) -> bool:
         return any(len(alts) == 1 for alts in cls.getStateToAltMap(configs).values())
 
     @classmethod
-    def getSingleViableAlt(cls, altsets:list):
+    def getSingleViableAlt(cls, altsets: list[set[int]]) -> int:
         viableAlts = set()
         for alts in altsets:
             minAlt = min(alts)
