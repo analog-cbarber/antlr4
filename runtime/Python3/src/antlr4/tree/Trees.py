@@ -4,12 +4,17 @@
 # can be found in the LICENSE.txt file in the project root.
 #
 
+from __future__ import annotations
+from typing import TYPE_CHECKING
 
 # A set of utility routines useful for all kinds of ANTLR trees.#
 from io import StringIO
 from ..Token import Token
 from ..Utils import escapeWhitespace
 from ..tree.Tree import RuleNode, ErrorNode, TerminalNode, Tree, ParseTree
+
+if TYPE_CHECKING:
+    from typing import Any
 
 # need forward declaration
 Parser  = None
@@ -20,7 +25,7 @@ class Trees(object):
     #  node payloads to get the text for the nodes.  Detect
     #  parse trees and extract data appropriately.
     @classmethod
-    def toStringTree(cls, t:Tree, ruleNames:list=None, recog:Parser=None):
+    def toStringTree(cls, t: Tree, ruleNames: list[str] | None = None, recog: Parser | None = None) -> str:
         if recog is not None:
             ruleNames = recog.ruleNames
         s = escapeWhitespace(cls.getNodeText(t, ruleNames), False)
@@ -38,7 +43,7 @@ class Trees(object):
             return buf.getvalue()
 
     @classmethod
-    def getNodeText(cls, t:Tree, ruleNames:list=None, recog:Parser=None):
+    def getNodeText(cls, t: Tree, ruleNames: list[str] | None = None, recog: Parser | None = None) -> str:
         if recog is not None:
             ruleNames = recog.ruleNames
         if ruleNames is not None:
@@ -60,14 +65,14 @@ class Trees(object):
 
     # Return ordered list of all children of this node
     @classmethod
-    def getChildren(cls, t:Tree):
+    def getChildren(cls, t: Tree) -> list[ParseTree]:
         return [ t.getChild(i) for i in range(0, t.getChildCount()) ]
 
     # Return a list of all ancestors of this node.  The first node of
     #  list is the root and the last is the parent of this node.
     #
     @classmethod
-    def getAncestors(cls, t:Tree):
+    def getAncestors(cls, t: Tree) -> list[Tree]:
         ancestors = []
         t = t.getParent()
         while t is not None:
@@ -76,21 +81,21 @@ class Trees(object):
         return ancestors
 
     @classmethod
-    def findAllTokenNodes(cls, t:ParseTree, ttype:int):
+    def findAllTokenNodes(cls, t: ParseTree, ttype: int) -> list[ParseTree]:
         return cls.findAllNodes(t, ttype, True)
 
     @classmethod
-    def findAllRuleNodes(cls, t:ParseTree, ruleIndex:int):
+    def findAllRuleNodes(cls, t: ParseTree, ruleIndex: int) -> list[ParseTree]:
         return cls.findAllNodes(t, ruleIndex, False)
 
     @classmethod
-    def findAllNodes(cls, t:ParseTree, index:int, findTokens:bool):
+    def findAllNodes(cls, t: ParseTree, index: int, findTokens: bool) -> list[ParseTree]:
         nodes = []
         cls._findAllNodes(t, index, findTokens, nodes)
         return nodes
 
     @classmethod
-    def _findAllNodes(cls, t:ParseTree, index:int, findTokens:bool, nodes:list):
+    def _findAllNodes(cls, t: ParseTree, index: int, findTokens: bool, nodes: list[ParseTree]) -> None:
         from ..ParserRuleContext import ParserRuleContext
         # check this node (the root) first
         if findTokens and isinstance(t, TerminalNode):
@@ -104,7 +109,7 @@ class Trees(object):
             cls._findAllNodes(t.getChild(i), index, findTokens, nodes)
 
     @classmethod
-    def descendants(cls, t:ParseTree):
+    def descendants(cls, t: ParseTree) -> list[ParseTree]:
         nodes = [t]
         for i in range(0, t.getChildCount()):
             nodes.extend(cls.descendants(t.getChild(i)))
