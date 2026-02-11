@@ -3,6 +3,10 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 #/
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from .IntervalSet import IntervalSet
 from .Token import Token
 from .PredictionContext import PredictionContext, SingletonPredictionContext, PredictionContextFromRuleContext
@@ -16,12 +20,14 @@ from .atn.Transition import WildcardTransition, NotSetTransition, AbstractPredic
 class LL1Analyzer (object):
     __slots__ = 'atn'
 
+    atn: ATN
+
     #* Special value added to the lookahead sets to indicate that we hit
     #  a predicate during analysis if {@code seeThruPreds==false}.
     #/
     HIT_PRED = Token.INVALID_TYPE
 
-    def __init__(self, atn:ATN):
+    def __init__(self, atn: ATN) -> None:
         self.atn = atn
 
     #*
@@ -34,7 +40,7 @@ class LL1Analyzer (object):
     # @param s the ATN state
     # @return the expected symbols for each outgoing transition of {@code s}.
     #/
-    def getDecisionLookahead(self, s:ATNState):
+    def getDecisionLookahead(self, s: ATNState | None) -> list[set[int] | None] | None:
         if s is None:
             return None
 
@@ -70,7 +76,7 @@ class LL1Analyzer (object):
     # @return The set of tokens that can follow {@code s} in the ATN in the
     # specified {@code ctx}.
     #/
-    def LOOK(self, s:ATNState, stopState:ATNState=None, ctx:RuleContext=None):
+    def LOOK(self, s: ATNState, stopState: ATNState | None = None, ctx: RuleContext | None = None) -> IntervalSet:
         r = IntervalSet()
         seeThruPreds = True # ignore preds; get all lookahead
         lookContext = PredictionContextFromRuleContext(s.atn, ctx) if ctx is not None else None
@@ -107,8 +113,8 @@ class LL1Analyzer (object):
     # outermost context is reached. This parameter has no effect if {@code ctx}
     # is {@code null}.
     #/
-    def _LOOK(self, s:ATNState, stopState:ATNState , ctx:PredictionContext, look:IntervalSet, lookBusy:set,
-                     calledRuleStack:set, seeThruPreds:bool, addEOF:bool):
+    def _LOOK(self, s: ATNState, stopState: ATNState | None, ctx: PredictionContext | None, look: IntervalSet, lookBusy: set[ATNConfig],
+                     calledRuleStack: set[int], seeThruPreds: bool, addEOF: bool) -> None:
         c = ATNConfig(s, 0, ctx)
 
         if c in lookBusy:
