@@ -11,11 +11,17 @@
 #  the tree of semantic predicates encountered before reaching
 #  an ATN state.
 #/
+from __future__ import annotations
 from io import StringIO
+from typing import TYPE_CHECKING
+
 from ..PredictionContext import PredictionContext
 from ..atn.ATNState import ATNState, DecisionState
 from ..atn.LexerActionExecutor import LexerActionExecutor
 from ..atn.SemanticContext import SemanticContext
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 # need a forward declaration
 ATNConfig = None
@@ -25,8 +31,15 @@ class ATNConfig(object):
         'state', 'alt', 'context', 'semanticContext', 'reachesIntoOuterContext',
         'precedenceFilterSuppressed'
     )
+    
+    state: ATNState
+    alt: int
+    context: PredictionContext
+    semanticContext: SemanticContext
+    reachesIntoOuterContext: int
+    precedenceFilterSuppressed: bool
 
-    def __init__(self, state:ATNState=None, alt:int=None, context:PredictionContext=None, semantic:SemanticContext=None, config:ATNConfig=None):
+    def __init__(self, state: ATNState | None = None, alt: int | None = None, context: PredictionContext | None = None, semantic: SemanticContext | None = None, config: ATNConfig | None = None) -> None:
         if config is not None:
             if state is None:
                 state = config.state
@@ -63,7 +76,7 @@ class ATNConfig(object):
     #  the same state, they predict the same alternative, and
     #  syntactic/semantic contexts are the same.
     #/
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if self is other:
             return True
         elif not isinstance(other, ATNConfig):
@@ -75,13 +88,13 @@ class ATNConfig(object):
                 and self.semanticContext==other.semanticContext \
                 and self.precedenceFilterSuppressed==other.precedenceFilterSuppressed
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash((self.state.stateNumber, self.alt, self.context, self.semanticContext))
 
-    def hashCodeForConfigSet(self):
+    def hashCodeForConfigSet(self) -> int:
         return hash((self.state.stateNumber, self.alt, hash(self.semanticContext)))
 
-    def equalsForConfigSet(self, other):
+    def equalsForConfigSet(self, other: ATNConfig) -> bool:
         if self is other:
             return True
         elif not isinstance(other, ATNConfig):
@@ -91,7 +104,7 @@ class ATNConfig(object):
                 and self.alt==other.alt \
                 and self.semanticContext==other.semanticContext
 
-    def __str__(self):
+    def __str__(self) -> str:
         with StringIO() as buf:
             buf.write('(')
             buf.write(str(self.state))
@@ -115,9 +128,12 @@ LexerATNConfig = None
 
 class LexerATNConfig(ATNConfig):
     __slots__ = ('lexerActionExecutor', 'passedThroughNonGreedyDecision')
+    
+    lexerActionExecutor: LexerActionExecutor | None
+    passedThroughNonGreedyDecision: bool
 
-    def __init__(self, state:ATNState, alt:int=None, context:PredictionContext=None, semantic:SemanticContext=SemanticContext.NONE,
-                 lexerActionExecutor:LexerActionExecutor=None, config:LexerATNConfig=None):
+    def __init__(self, state: ATNState, alt: int | None = None, context: PredictionContext | None = None, semantic: SemanticContext = SemanticContext.NONE,
+                 lexerActionExecutor: LexerActionExecutor | None = None, config: LexerATNConfig | None = None) -> None:
         super().__init__(state=state, alt=alt, context=context, semantic=semantic, config=config)
         if config is not None:
             if lexerActionExecutor is None:
@@ -126,12 +142,12 @@ class LexerATNConfig(ATNConfig):
         self.lexerActionExecutor = lexerActionExecutor
         self.passedThroughNonGreedyDecision = False if config is None else self.checkNonGreedyDecision(config, state)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash((self.state.stateNumber, self.alt, self.context,
                 self.semanticContext, self.passedThroughNonGreedyDecision,
                 self.lexerActionExecutor))
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if self is other:
             return True
         elif not isinstance(other, LexerATNConfig):
@@ -144,16 +160,16 @@ class LexerATNConfig(ATNConfig):
 
 
 
-    def hashCodeForConfigSet(self):
+    def hashCodeForConfigSet(self) -> int:
         return hash(self)
 
 
 
-    def equalsForConfigSet(self, other):
+    def equalsForConfigSet(self, other: LexerATNConfig) -> bool:
         return self==other
 
 
 
-    def checkNonGreedyDecision(self, source:LexerATNConfig, target:ATNState):
+    def checkNonGreedyDecision(self, source: LexerATNConfig, target: ATNState) -> bool:
         return source.passedThroughNonGreedyDecision \
             or isinstance(target, DecisionState) and target.nonGreedy
