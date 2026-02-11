@@ -1,13 +1,21 @@
+from __future__ import annotations
+
 __author__ = 'jszheng'
 import optparse
 import sys
 import os
+from typing import TYPE_CHECKING
 
 from . import *
 
+if TYPE_CHECKING:
+    from .InputStream import InputStream
+    from .Lexer import Lexer
+    from .Parser import Parser
+
 
 # this is a python version of TestRig
-def beautify_lisp_string(in_string):
+def beautify_lisp_string(in_string: str) -> str:
     indent_size = 3
     add_indent = ' '*indent_size
     out_string = in_string[0]  # no indent for 1st (
@@ -25,7 +33,7 @@ def beautify_lisp_string(in_string):
     return out_string
 
 
-def main():
+def main() -> None:
 
     #############################################################
     # parse options
@@ -117,7 +125,7 @@ def main():
     #############################################################
     # main process steps.
     #############################################################
-    def process(input_stream, class_lexer, class_parser):
+    def process(input_stream: InputStream, class_lexer: type[Lexer], class_parser: type[Parser]) -> None:
         lexer = class_lexer(input_stream)
         token_stream = CommonTokenStream(lexer)
         token_stream.fill()
