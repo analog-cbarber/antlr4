@@ -3,6 +3,8 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 #/
+from __future__ import annotations
+
 from ..PredictionContext import PredictionContextCache, PredictionContext, getCachedPredictionContext
 from ..atn.ATN import ATN
 from ..atn.ATNConfigSet import ATNConfigSet
@@ -15,6 +17,9 @@ class ATNSimulator(object):
     # Must distinguish between missing edge and edge we know leads nowhere#/
     ERROR = DFAState(configs=ATNConfigSet())
     ERROR.stateNumber = 0x7FFFFFFF
+
+    atn: ATN
+    sharedContextCache: PredictionContextCache | None
 
     # The context cache maps all PredictionContext objects that are ==
     #  to a single cached copy. This cache is shared across all contexts
@@ -36,12 +41,12 @@ class ATNSimulator(object):
     #  more time I think and doesn't save on the overall footprint
     #  so it's not worth the complexity.</p>
     #/
-    def __init__(self, atn:ATN, sharedContextCache:PredictionContextCache):
+    def __init__(self, atn: ATN, sharedContextCache: PredictionContextCache) -> None:
         self.atn = atn
         self.sharedContextCache = sharedContextCache
 
-    def getCachedContext(self, context:PredictionContext):
+    def getCachedContext(self, context: PredictionContext) -> PredictionContext:
         if self.sharedContextCache is None:
             return context
-        visited = dict()
+        visited: dict[PredictionContext, PredictionContext] = dict()
         return getCachedPredictionContext(context, self.sharedContextCache, visited)

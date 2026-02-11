@@ -3,6 +3,8 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 #/
+from __future__ import annotations
+from typing import TYPE_CHECKING
 
 # Represents an executor for a sequence of lexer actions which traversed during
 # the matching operation of a lexer rule (token).
@@ -15,14 +17,16 @@
 from ..InputStream import InputStream
 from ..atn.LexerAction import LexerAction, LexerIndexedCustomAction
 
-# need a forward declaration
-Lexer = None
-LexerActionExecutor = None
+if TYPE_CHECKING:
+    from ..Lexer import Lexer
 
 class LexerActionExecutor(object):
     __slots__ = ('lexerActions', 'hashCode')
 
-    def __init__(self, lexerActions:list=list()):
+    lexerActions: list[LexerAction]
+    hashCode: int
+
+    def __init__(self, lexerActions: list[LexerAction] = []) -> None:
         self.lexerActions = lexerActions
         # Caches the result of {@link #hashCode} since the hash code is an element
         # of the performance-critical {@link LexerATNConfig#hashCode} operation.
@@ -43,11 +47,11 @@ class LexerActionExecutor(object):
     # @return A {@link LexerActionExecutor} for executing the combine actions
     # of {@code lexerActionExecutor} and {@code lexerAction}.
     @staticmethod
-    def append(lexerActionExecutor:LexerActionExecutor , lexerAction:LexerAction ):
+    def append(lexerActionExecutor: LexerActionExecutor | None, lexerAction: LexerAction) -> LexerActionExecutor:
         if lexerActionExecutor is None:
-            return LexerActionExecutor([ lexerAction ])
+            return LexerActionExecutor([lexerAction])
 
-        lexerActions = lexerActionExecutor.lexerActions + [ lexerAction ]
+        lexerActions = lexerActionExecutor.lexerActions + [lexerAction]
         return LexerActionExecutor(lexerActions)
 
     # Creates a {@link LexerActionExecutor} which encodes the current offset
@@ -78,12 +82,12 @@ class LexerActionExecutor(object):
     # @return A {@link LexerActionExecutor} which stores input stream offsets
     # for all position-dependent lexer actions.
     #/
-    def fixOffsetBeforeMatch(self, offset:int):
-        updatedLexerActions = None
+    def fixOffsetBeforeMatch(self, offset: int) -> LexerActionExecutor:
+        updatedLexerActions: list[LexerAction] | None = None
         for i in range(0, len(self.lexerActions)):
             if self.lexerActions[i].isPositionDependent and not isinstance(self.lexerActions[i], LexerIndexedCustomAction):
                 if updatedLexerActions is None:
-                    updatedLexerActions = [ la for la in self.lexerActions ]
+                    updatedLexerActions = [la for la in self.lexerActions]
                 updatedLexerActions[i] = LexerIndexedCustomAction(offset, self.lexerActions[i])
 
         if updatedLexerActions is None:
@@ -110,7 +114,7 @@ class LexerActionExecutor(object):
     # {@link IntStream#seek} to set the {@code input} position to the beginning
     # of the token.
     #/
-    def execute(self, lexer:Lexer, input:InputStream, startIndex:int):
+    def execute(self, lexer: Lexer, input: InputStream, startIndex: int) -> None:
         requiresSeek = False
         stopIndex = input.index
         try:
@@ -128,10 +132,10 @@ class LexerActionExecutor(object):
             if requiresSeek:
                 input.seek(stopIndex)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return self.hashCode
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if self is other:
             return True
         elif not isinstance(other, LexerActionExecutor):
@@ -139,5 +143,3 @@ class LexerActionExecutor(object):
         else:
             return self.hashCode == other.hashCode \
                 and self.lexerActions == other.lexerActions
-
-del Lexer
