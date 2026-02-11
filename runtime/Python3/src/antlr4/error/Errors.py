@@ -3,6 +3,20 @@
 # can be found in the LICENSE.txt file in the project root.
 #
 
+from __future__ import annotations
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..Token import Token
+    from ..Lexer import Lexer
+    from ..Parser import Parser
+    from ..TokenStream import TokenStream
+    from ..atn.ATNConfigSet import ATNConfigSet
+    from ..ParserRuleContext import ParserRuleContext
+    from ..atn.Transition import PredicateTransition
+    from ..BufferedTokenStream import BufferedTokenStream
+    from ..IntervalSet import IntervalSet
+
 # need forward declaration
 Token = None
 Lexer = None
@@ -15,17 +29,17 @@ BufferedTokenStream = None
 
 class UnsupportedOperationException(Exception):
 
-    def __init__(self, msg:str):
+    def __init__(self, msg:str) -> None:
         super().__init__(msg)
 
 class IllegalStateException(Exception):
 
-    def __init__(self, msg:str):
+    def __init__(self, msg:str) -> None:
         super().__init__(msg)
 
 class CancellationException(IllegalStateException):
 
-    def __init__(self, msg:str):
+    def __init__(self, msg:str) -> None:
         super().__init__(msg)
 
 # The root of the ANTLR exception hierarchy. In general, ANTLR tracks just
@@ -41,22 +55,22 @@ from ..Recognizer import Recognizer
 class RecognitionException(Exception):
 
 
-    def __init__(self, message:str=None, recognizer:Recognizer=None, input:InputStream=None, ctx:ParserRulecontext=None):
+    def __init__(self, message: str | None = None, recognizer: Recognizer | None = None, input: InputStream | None = None, ctx: ParserRulecontext | None = None) -> None:
         super().__init__(message)
-        self.message = message
-        self.recognizer = recognizer
-        self.input = input
-        self.ctx = ctx
+        self.message: str | None = message
+        self.recognizer: Recognizer | None = recognizer
+        self.input: InputStream | None = input
+        self.ctx: ParserRulecontext | None = ctx
         # The current {@link Token} when an error occurred. Since not all streams
         # support accessing symbols by index, we have to track the {@link Token}
         # instance itself.
-        self.offendingToken = None
+        self.offendingToken: Token | None = None
         # Get the ATN state number the parser was in at the time the error
         # occurred. For {@link NoViableAltException} and
         # {@link LexerNoViableAltException} exceptions, this is the
         # {@link DecisionState} number. For others, it is the state whose outgoing
         # edge we couldn't match.
-        self.offendingState = -1
+        self.offendingState: int = -1
         if recognizer is not None:
             self.offendingState = recognizer.state
 
@@ -72,7 +86,7 @@ class RecognitionException(Exception):
     # @return The set of token types that could potentially follow the current
     # state in the ATN, or {@code null} if the information is not available.
     #/
-    def getExpectedTokens(self):
+    def getExpectedTokens(self) -> IntervalSet | None:
         if self.recognizer is not None:
             return self.recognizer.atn.getExpectedTokens(self.offendingState, self.ctx)
         else:
@@ -81,13 +95,13 @@ class RecognitionException(Exception):
 
 class LexerNoViableAltException(RecognitionException):
 
-    def __init__(self, lexer:Lexer, input:InputStream, startIndex:int, deadEndConfigs:ATNConfigSet):
+    def __init__(self, lexer: Lexer, input: InputStream, startIndex: int, deadEndConfigs: ATNConfigSet) -> None:
         super().__init__(message=None, recognizer=lexer, input=input, ctx=None)
-        self.startIndex = startIndex
-        self.deadEndConfigs = deadEndConfigs
-        self.message = ""
+        self.startIndex: int = startIndex
+        self.deadEndConfigs: ATNConfigSet = deadEndConfigs
+        self.message: str = ""
 
-    def __str__(self):
+    def __str__(self) -> str:
         symbol = ""
         if self.startIndex >= 0 and self.startIndex < self.input.size:
             symbol = self.input.getText(self.startIndex, self.startIndex)
@@ -101,8 +115,8 @@ class LexerNoViableAltException(RecognitionException):
 #
 class NoViableAltException(RecognitionException):
 
-    def __init__(self, recognizer:Parser, input:TokenStream=None, startToken:Token=None,
-                    offendingToken:Token=None, deadEndConfigs:ATNConfigSet=None, ctx:ParserRuleContext=None):
+    def __init__(self, recognizer: Parser, input: TokenStream | None = None, startToken: Token | None = None,
+                    offendingToken: Token | None = None, deadEndConfigs: ATNConfigSet | None = None, ctx: ParserRuleContext | None = None) -> None:
         if ctx is None:
             ctx = recognizer._ctx
         if offendingToken is None:
@@ -113,22 +127,22 @@ class NoViableAltException(RecognitionException):
             input = recognizer.getInputStream()
         super().__init__(recognizer=recognizer, input=input, ctx=ctx)
         # Which configurations did we try at input.index() that couldn't match input.LT(1)?#
-        self.deadEndConfigs = deadEndConfigs
+        self.deadEndConfigs: ATNConfigSet | None = deadEndConfigs
         # The token object at the start index; the input stream might
         # 	not be buffering tokens so get a reference to it. (At the
         #  time the error occurred, of course the stream needs to keep a
         #  buffer all of the tokens but later we might not have access to those.)
-        self.startToken = startToken
-        self.offendingToken = offendingToken
+        self.startToken: Token | None = startToken
+        self.offendingToken: Token | None = offendingToken
 
 # This signifies any kind of mismatched input exceptions such as
 #  when the current input does not match the expected token.
 #
 class InputMismatchException(RecognitionException):
 
-    def __init__(self, recognizer:Parser):
+    def __init__(self, recognizer: Parser) -> None:
         super().__init__(recognizer=recognizer, input=recognizer.getInputStream(), ctx=recognizer._ctx)
-        self.offendingToken = recognizer.getCurrentToken()
+        self.offendingToken: Token | None = recognizer.getCurrentToken()
 
 
 # A semantic predicate failed during validation.  Validation of predicates
@@ -138,22 +152,22 @@ class InputMismatchException(RecognitionException):
 
 class FailedPredicateException(RecognitionException):
 
-    def __init__(self, recognizer:Parser, predicate:str=None, message:str=None):
+    def __init__(self, recognizer: Parser, predicate: str | None = None, message: str | None = None) -> None:
         super().__init__(message=self.formatMessage(predicate,message), recognizer=recognizer,
                          input=recognizer.getInputStream(), ctx=recognizer._ctx)
         s = recognizer._interp.atn.states[recognizer.state]
         trans = s.transitions[0]
         from ..atn.Transition import PredicateTransition
         if isinstance(trans, PredicateTransition):
-            self.ruleIndex = trans.ruleIndex
-            self.predicateIndex = trans.predIndex
+            self.ruleIndex: int = trans.ruleIndex
+            self.predicateIndex: int = trans.predIndex
         else:
-            self.ruleIndex = 0
-            self.predicateIndex = 0
-        self.predicate = predicate
-        self.offendingToken = recognizer.getCurrentToken()
+            self.ruleIndex: int = 0
+            self.predicateIndex: int = 0
+        self.predicate: str | None = predicate
+        self.offendingToken: Token | None = recognizer.getCurrentToken()
 
-    def formatMessage(self, predicate:str, message:str):
+    def formatMessage(self, predicate: str | None, message: str | None) -> str:
         if message is not None:
             return message
         else:

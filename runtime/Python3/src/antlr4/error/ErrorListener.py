@@ -7,28 +7,34 @@
 # default implementation of each method does nothing, but can be overridden as
 # necessary.
 
-
+from __future__ import annotations
+from typing import TYPE_CHECKING
 import sys
+
+if TYPE_CHECKING:
+    from ..Recognizer import Recognizer
+    from ..dfa.DFA import DFA
+    from ..atn.ATNConfigSet import ATNConfigSet
 
 class ErrorListener(object):
 
-    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
+    def syntaxError(self, recognizer: Recognizer, offendingSymbol: object, line: int, column: int, msg: str, e: Exception | None) -> None:
         pass
 
-    def reportAmbiguity(self, recognizer, dfa, startIndex, stopIndex, exact, ambigAlts, configs):
+    def reportAmbiguity(self, recognizer: Recognizer, dfa: DFA, startIndex: int, stopIndex: int, exact: bool, ambigAlts: set, configs: ATNConfigSet) -> None:
         pass
 
-    def reportAttemptingFullContext(self, recognizer, dfa, startIndex, stopIndex, conflictingAlts, configs):
+    def reportAttemptingFullContext(self, recognizer: Recognizer, dfa: DFA, startIndex: int, stopIndex: int, conflictingAlts: set, configs: ATNConfigSet) -> None:
         pass
 
-    def reportContextSensitivity(self, recognizer, dfa, startIndex, stopIndex, prediction, configs):
+    def reportContextSensitivity(self, recognizer: Recognizer, dfa: DFA, startIndex: int, stopIndex: int, prediction: int, configs: ATNConfigSet) -> None:
         pass
 
 class ConsoleErrorListener(ErrorListener):
     #
     # Provides a default instance of {@link ConsoleErrorListener}.
     #
-    INSTANCE = None
+    INSTANCE: ConsoleErrorListener | None = None
 
     #
     # {@inheritDoc}
@@ -42,31 +48,31 @@ class ConsoleErrorListener(ErrorListener):
     # line <em>line</em>:<em>charPositionInLine</em> <em>msg</em>
     # </pre>
     #
-    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
+    def syntaxError(self, recognizer: Recognizer, offendingSymbol: object, line: int, column: int, msg: str, e: Exception | None) -> None:
         print("line " + str(line) + ":" + str(column) + " " + msg, file=sys.stderr)
 
 ConsoleErrorListener.INSTANCE = ConsoleErrorListener()
 
 class ProxyErrorListener(ErrorListener):
 
-    def __init__(self, delegates):
+    def __init__(self, delegates: list[ErrorListener]) -> None:
         super().__init__()
         if delegates is None:
             raise ReferenceError("delegates")
-        self.delegates = delegates
+        self.delegates: list[ErrorListener] = delegates
 
-    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
+    def syntaxError(self, recognizer: Recognizer, offendingSymbol: object, line: int, column: int, msg: str, e: Exception | None) -> None:
         for delegate in self.delegates:
             delegate.syntaxError(recognizer, offendingSymbol, line, column, msg, e)
 
-    def reportAmbiguity(self, recognizer, dfa, startIndex, stopIndex, exact, ambigAlts, configs):
+    def reportAmbiguity(self, recognizer: Recognizer, dfa: DFA, startIndex: int, stopIndex: int, exact: bool, ambigAlts: set, configs: ATNConfigSet) -> None:
         for delegate in self.delegates:
             delegate.reportAmbiguity(recognizer, dfa, startIndex, stopIndex, exact, ambigAlts, configs)
 
-    def reportAttemptingFullContext(self, recognizer, dfa, startIndex, stopIndex, conflictingAlts, configs):
+    def reportAttemptingFullContext(self, recognizer: Recognizer, dfa: DFA, startIndex: int, stopIndex: int, conflictingAlts: set, configs: ATNConfigSet) -> None:
         for delegate in self.delegates:
             delegate.reportAttemptingFullContext(recognizer, dfa, startIndex, stopIndex, conflictingAlts, configs)
 
-    def reportContextSensitivity(self, recognizer, dfa, startIndex, stopIndex, prediction, configs):
+    def reportContextSensitivity(self, recognizer: Recognizer, dfa: DFA, startIndex: int, stopIndex: int, prediction: int, configs: ATNConfigSet) -> None:
         for delegate in self.delegates:
             delegate.reportContextSensitivity(recognizer, dfa, startIndex, stopIndex, prediction, configs)
