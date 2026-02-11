@@ -3,29 +3,38 @@
 # Use of this file is governed by the BSD 3-clause license that
 # can be found in the LICENSE.txt file in the project root.
 #/
-from .RuleContext import RuleContext
-from .atn.ATN import ATN
-from .error.Errors import IllegalStateException
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from io import StringIO
 
-# dup ParserATNSimulator class var here to avoid circular import; no idea why this can't be in PredictionContext
-_trace_atn_sim = False
+from .RuleContext import RuleContext
+from .error.Errors import IllegalStateException
 
-class PredictionContext(object):
+if TYPE_CHECKING:
+    from .atn.ATN import ATN
+
+# dup ParserATNSimulator class var here to avoid circular import; no idea why this can't be in PredictionContext
+_trace_atn_sim: bool = False
+
+
+class PredictionContext:
 
     # Represents {@code $} in local context prediction, which means wildcard.
     # {@code#+x =#}.
     #/
-    EMPTY = None
+    EMPTY: EmptyPredictionContext
 
     # Represents {@code $} in an array in full context mode, when {@code $}
     # doesn't mean wildcard: {@code $ + x = [$,x]}. Here,
     # {@code $} = {@link #EMPTY_RETURN_STATE}.
     #/
-    EMPTY_RETURN_STATE = 0x7FFFFFFF
+    EMPTY_RETURN_STATE: int = 0x7FFFFFFF
 
-    globalNodeCount = 1
-    id = globalNodeCount
+    globalNodeCount: int = 1
+    id: int = globalNodeCount
+
+    cachedHashCode: int
 
     # Stores the computed hash code of this {@link PredictionContext}. The hash
     # code is computed in parts to match the following reference algorithm.
@@ -48,29 +57,31 @@ class PredictionContext(object):
     # </pre>
     #/
 
-    def __init__(self, cachedHashCode:int):
+    def __init__(self, cachedHashCode: int) -> None:
         self.cachedHashCode = cachedHashCode
 
-    def __len__(self):
+    def __len__(self) -> int:
         return 0
 
     # This means only the {@link #EMPTY} context is in set.
-    def isEmpty(self):
+    def isEmpty(self) -> bool:
         return self is self.EMPTY
 
-    def hasEmptyPath(self):
+    def hasEmptyPath(self) -> bool:
         return self.getReturnState(len(self) - 1) == self.EMPTY_RETURN_STATE
 
-    def getReturnState(self, index:int):
+    def getReturnState(self, index: int) -> int:
         raise IllegalStateException("illegal!")
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return self.cachedHashCode
 
-def calculateHashCode(parent:PredictionContext, returnState:int):
+
+def calculateHashCode(parent: PredictionContext | None, returnState: int) -> int:
     return hash("") if parent is None else hash((hash(parent), returnState))
 
-def calculateListsHashCode(parents:[], returnStates:[] ):
+
+def calculateListsHashCode(parents: list[PredictionContext | None], returnStates: list[int]) -> int:
     h = 0
     for parent, returnState in zip(parents, returnStates):
         h = hash((h, calculateHashCode(parent, returnState)))
@@ -80,17 +91,19 @@ def calculateListsHashCode(parents:[], returnStates:[] ):
 #  context cash associated with contexts in DFA states. This cache
 #  can be used for both lexers and parsers.
 
-class PredictionContextCache(object):
+class PredictionContextCache:
 
-    def __init__(self):
+    cache: dict[PredictionContext, PredictionContext]
+
+    def __init__(self) -> None:
         self.cache = dict()
 
     #  Add a context to the cache and return it. If the context already exists,
     #  return that one instead and do not add a new context to the cache.
     #  Protect shared cache from unsafe thread access.
     #
-    def add(self, ctx:PredictionContext):
-        if ctx==PredictionContext.EMPTY:
+    def add(self, ctx: PredictionContext) -> PredictionContext:
+        if ctx == PredictionContext.EMPTY:
             return PredictionContext.EMPTY
         existing = self.cache.get(ctx, None)
         if existing is not None:
@@ -98,39 +111,42 @@ class PredictionContextCache(object):
         self.cache[ctx] = ctx
         return ctx
 
-    def get(self, ctx:PredictionContext):
+    def get(self, ctx: PredictionContext) -> PredictionContext | None:
         return self.cache.get(ctx, None)
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.cache)
 
 
 class SingletonPredictionContext(PredictionContext):
 
+    parentCtx: PredictionContext | None
+    returnState: int
+
     @staticmethod
-    def create(parent:PredictionContext , returnState:int ):
+    def create(parent: PredictionContext | None, returnState: int) -> SingletonPredictionContext:
         if returnState == PredictionContext.EMPTY_RETURN_STATE and parent is None:
             # someone can pass in the bits of an array ctx that mean $
-            return SingletonPredictionContext.EMPTY
+            return SingletonPredictionContext.EMPTY  # type: ignore[return-value]
         else:
             return SingletonPredictionContext(parent, returnState)
 
-    def __init__(self, parent:PredictionContext, returnState:int):
+    def __init__(self, parent: PredictionContext | None, returnState: int) -> None:
         hashCode = calculateHashCode(parent, returnState)
         super().__init__(hashCode)
         self.parentCtx = parent
         self.returnState = returnState
 
-    def __len__(self):
+    def __len__(self) -> int:
         return 1
 
-    def getParent(self, index:int):
+    def getParent(self, index: int) -> PredictionContext | None:
         return self.parentCtx
 
-    def getReturnState(self, index:int):
+    def getReturnState(self, index: int) -> int:
         return self.returnState
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if self is other:
             return True
         elif other is None:
@@ -140,12 +156,12 @@ class SingletonPredictionContext(PredictionContext):
         else:
             return self.returnState == other.returnState and self.parentCtx == other.parentCtx
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return self.cachedHashCode
 
-    def __str__(self):
+    def __str__(self) -> str:
         up = "" if self.parentCtx is None else str(self.parentCtx)
-        if len(up)==0:
+        if len(up) == 0:
             if self.returnState == self.EMPTY_RETURN_STATE:
                 return "$"
             else:
@@ -156,19 +172,19 @@ class SingletonPredictionContext(PredictionContext):
 
 class EmptyPredictionContext(SingletonPredictionContext):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(None, PredictionContext.EMPTY_RETURN_STATE)
 
-    def isEmpty(self):
+    def isEmpty(self) -> bool:
         return True
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         return self is other
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return self.cachedHashCode
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "$"
 
 
@@ -179,26 +195,29 @@ class ArrayPredictionContext(PredictionContext):
     #  from {@link #EMPTY} and non-empty. We merge {@link #EMPTY} by using null parent and
     #  returnState == {@link #EMPTY_RETURN_STATE}.
 
-    def __init__(self, parents:list, returnStates:list):
+    parents: list[PredictionContext | None]
+    returnStates: list[int]
+
+    def __init__(self, parents: list[PredictionContext | None], returnStates: list[int]) -> None:
         super().__init__(calculateListsHashCode(parents, returnStates))
         self.parents = parents
         self.returnStates = returnStates
 
-    def isEmpty(self):
+    def isEmpty(self) -> bool:
         # since EMPTY_RETURN_STATE can only appear in the last position, we
         # don't need to verify that size==1
-        return self.returnStates[0]==PredictionContext.EMPTY_RETURN_STATE
+        return self.returnStates[0] == PredictionContext.EMPTY_RETURN_STATE
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.returnStates)
 
-    def getParent(self, index:int):
+    def getParent(self, index: int) -> PredictionContext | None:
         return self.parents[index]
 
-    def getReturnState(self, index:int):
+    def getReturnState(self, index: int) -> int:
         return self.returnStates[index]
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if self is other:
             return True
         elif not isinstance(other, ArrayPredictionContext):
@@ -206,17 +225,17 @@ class ArrayPredictionContext(PredictionContext):
         elif hash(self) != hash(other):
             return False # can't be same if hash is different
         else:
-            return self.returnStates==other.returnStates and self.parents==other.parents
+            return self.returnStates == other.returnStates and self.parents == other.parents
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.isEmpty():
             return "[]"
         with StringIO() as buf:
             buf.write("[")
-            for i in range(0,len(self.returnStates)):
-                if i>0:
+            for i in range(0, len(self.returnStates)):
+                if i > 0:
                     buf.write(", ")
-                if self.returnStates[i]==PredictionContext.EMPTY_RETURN_STATE:
+                if self.returnStates[i] == PredictionContext.EMPTY_RETURN_STATE:
                     buf.write("$")
                     continue
                 buf.write(str(self.returnStates[i]))
@@ -228,7 +247,7 @@ class ArrayPredictionContext(PredictionContext):
             buf.write("]")
             return buf.getvalue()
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return self.cachedHashCode
 
 
@@ -236,7 +255,7 @@ class ArrayPredictionContext(PredictionContext):
 #  Convert a {@link RuleContext} tree to a {@link PredictionContext} graph.
 #  Return {@link #EMPTY} if {@code outerContext} is empty or null.
 #/
-def PredictionContextFromRuleContext(atn:ATN, outerContext:RuleContext=None):
+def PredictionContextFromRuleContext(atn: ATN, outerContext: RuleContext | None = None) -> PredictionContext:
     if outerContext is None:
         outerContext = RuleContext.EMPTY
 
@@ -252,10 +271,15 @@ def PredictionContextFromRuleContext(atn:ATN, outerContext:RuleContext=None):
     return SingletonPredictionContext.create(parent, transition.followState.stateNumber)
 
 
-def merge(a:PredictionContext, b:PredictionContext, rootIsWildcard:bool, mergeCache:dict):
+def merge(
+    a: PredictionContext,
+    b: PredictionContext,
+    rootIsWildcard: bool,
+    mergeCache: dict[tuple[PredictionContext, PredictionContext], PredictionContext] | None
+) -> PredictionContext:
 
     # share same graph if both same
-    if a==b:
+    if a == b:
         return a
 
     if isinstance(a, SingletonPredictionContext) and isinstance(b, SingletonPredictionContext):
@@ -264,15 +288,15 @@ def merge(a:PredictionContext, b:PredictionContext, rootIsWildcard:bool, mergeCa
     # At least one of a or b is array
     # If one is $ and rootIsWildcard, return $ as# wildcard
     if rootIsWildcard:
-        if isinstance( a, EmptyPredictionContext ):
+        if isinstance(a, EmptyPredictionContext):
             return a
-        if isinstance( b, EmptyPredictionContext ):
+        if isinstance(b, EmptyPredictionContext):
             return b
 
     # convert singleton so both are arrays to normalize
-    if isinstance( a, SingletonPredictionContext ):
+    if isinstance(a, SingletonPredictionContext):
         a = ArrayPredictionContext([a.parentCtx], [a.returnState])
-    if isinstance( b, SingletonPredictionContext):
+    if isinstance(b, SingletonPredictionContext):
         b = ArrayPredictionContext([b.parentCtx], [b.returnState])
     return mergeArrays(a, b, rootIsWildcard, mergeCache)
 
@@ -304,12 +328,17 @@ def merge(a:PredictionContext, b:PredictionContext, rootIsWildcard:bool, mergeCa
 # otherwise false to indicate a full-context merge
 # @param mergeCache
 #/
-def mergeSingletons(a:SingletonPredictionContext, b:SingletonPredictionContext, rootIsWildcard:bool, mergeCache:dict):
+def mergeSingletons(
+    a: SingletonPredictionContext,
+    b: SingletonPredictionContext,
+    rootIsWildcard: bool,
+    mergeCache: dict[tuple[PredictionContext, PredictionContext], PredictionContext] | None
+) -> PredictionContext:
     if mergeCache is not None:
-        previous = mergeCache.get((a,b), None)
+        previous = mergeCache.get((a, b), None)
         if previous is not None:
             return previous
-        previous = mergeCache.get((b,a), None)
+        previous = mergeCache.get((b, a), None)
         if previous is not None:
             return previous
 
@@ -319,7 +348,7 @@ def mergeSingletons(a:SingletonPredictionContext, b:SingletonPredictionContext, 
             mergeCache[(a, b)] = merged
         return merged
 
-    if a.returnState==b.returnState:
+    if a.returnState == b.returnState:
         parent = merge(a.parentCtx, b.parentCtx, rootIsWildcard, mergeCache)
         # if parent is same as existing a or b parent or reduced to a parent, return it
         if parent == a.parentCtx:
@@ -336,14 +365,14 @@ def mergeSingletons(a:SingletonPredictionContext, b:SingletonPredictionContext, 
         return merged
     else: # a != b payloads differ
         # see if we can collapse parents due to $+x parents if local ctx
-        singleParent = None
-        if a is b or (a.parentCtx is not None and a.parentCtx==b.parentCtx): # ax + bx = [a,b]x
+        singleParent: PredictionContext | None = None
+        if a is b or (a.parentCtx is not None and a.parentCtx == b.parentCtx): # ax + bx = [a,b]x
             singleParent = a.parentCtx
         if singleParent is not None:	# parents are same
             # sort payloads and use same parent
-            payloads = [ a.returnState, b.returnState ]
+            payloads = [a.returnState, b.returnState]
             if a.returnState > b.returnState:
-                payloads = [ b.returnState, a.returnState ]
+                payloads = [b.returnState, a.returnState]
             parents = [singleParent, singleParent]
             merged = ArrayPredictionContext(parents, payloads)
             if mergeCache is not None:
@@ -352,11 +381,11 @@ def mergeSingletons(a:SingletonPredictionContext, b:SingletonPredictionContext, 
         # parents differ and can't merge them. Just pack together
         # into array; can't merge.
         # ax + by = [ax,by]
-        payloads = [ a.returnState, b.returnState ]
-        parents = [ a.parentCtx, b.parentCtx ]
+        payloads = [a.returnState, b.returnState]
+        parents: list[PredictionContext | None] = [a.parentCtx, b.parentCtx]
         if a.returnState > b.returnState: # sort by payload
-            payloads = [ b.returnState, a.returnState ]
-            parents = [ b.parentCtx, a.parentCtx ]
+            payloads = [b.returnState, a.returnState]
+            parents = [b.parentCtx, a.parentCtx]
         merged = ArrayPredictionContext(parents, payloads)
         if mergeCache is not None:
             mergeCache[(a, b)] = merged
@@ -401,7 +430,11 @@ def mergeSingletons(a:SingletonPredictionContext, b:SingletonPredictionContext, 
 # @param rootIsWildcard {@code true} if this is a local-context merge,
 # otherwise false to indicate a full-context merge
 #/
-def mergeRoot(a:SingletonPredictionContext, b:SingletonPredictionContext, rootIsWildcard:bool):
+def mergeRoot(
+    a: SingletonPredictionContext,
+    b: SingletonPredictionContext,
+    rootIsWildcard: bool
+) -> PredictionContext | None:
     if rootIsWildcard:
         if a == PredictionContext.EMPTY:
             return PredictionContext.EMPTY  ## + b =#
@@ -411,12 +444,12 @@ def mergeRoot(a:SingletonPredictionContext, b:SingletonPredictionContext, rootIs
         if a == PredictionContext.EMPTY and b == PredictionContext.EMPTY:
             return PredictionContext.EMPTY # $ + $ = $
         elif a == PredictionContext.EMPTY: # $ + x = [$,x]
-            payloads = [ b.returnState, PredictionContext.EMPTY_RETURN_STATE ]
-            parents = [ b.parentCtx, None ]
+            payloads = [b.returnState, PredictionContext.EMPTY_RETURN_STATE]
+            parents: list[PredictionContext | None] = [b.parentCtx, None]
             return ArrayPredictionContext(parents, payloads)
         elif b == PredictionContext.EMPTY: # x + $ = [$,x] ($ is always first if present)
-            payloads = [ a.returnState, PredictionContext.EMPTY_RETURN_STATE ]
-            parents = [ a.parentCtx, None ]
+            payloads = [a.returnState, PredictionContext.EMPTY_RETURN_STATE]
+            parents = [a.parentCtx, None]
             return ArrayPredictionContext(parents, payloads)
     return None
 
@@ -440,13 +473,18 @@ def mergeRoot(a:SingletonPredictionContext, b:SingletonPredictionContext, rootIs
 # {@link SingletonPredictionContext}.<br>
 # <embed src="images/ArrayMerge_EqualTop.svg" type="image/svg+xml"/></p>
 #/
-def mergeArrays(a:ArrayPredictionContext, b:ArrayPredictionContext, rootIsWildcard:bool, mergeCache:dict):
+def mergeArrays(
+    a: ArrayPredictionContext,
+    b: ArrayPredictionContext,
+    rootIsWildcard: bool,
+    mergeCache: dict[tuple[PredictionContext, PredictionContext], PredictionContext] | None
+) -> PredictionContext:
     if mergeCache is not None:
-        previous = mergeCache.get((a,b), None)
+        previous = mergeCache.get((a, b), None)
         if previous is not None:
             if _trace_atn_sim: print("mergeArrays a="+str(a)+",b="+str(b)+" -> previous")
             return previous
-        previous = mergeCache.get((b,a), None)
+        previous = mergeCache.get((b, a), None)
         if previous is not None:
             if _trace_atn_sim: print("mergeArrays a="+str(a)+",b="+str(b)+" -> previous")
             return previous
@@ -456,19 +494,19 @@ def mergeArrays(a:ArrayPredictionContext, b:ArrayPredictionContext, rootIsWildca
     j = 0 # walks b
     k = 0 # walks target M array
 
-    mergedReturnStates = [None] * (len(a.returnStates) + len( b.returnStates))
-    mergedParents = [None] * len(mergedReturnStates)
+    mergedReturnStates: list[int | None] = [None] * (len(a.returnStates) + len(b.returnStates))
+    mergedParents: list[PredictionContext | None] = [None] * len(mergedReturnStates)
     # walk and merge to yield mergedParents, mergedReturnStates
-    while i<len(a.returnStates) and j<len(b.returnStates):
+    while i < len(a.returnStates) and j < len(b.returnStates):
         a_parent = a.parents[i]
         b_parent = b.parents[j]
-        if a.returnStates[i]==b.returnStates[j]:
+        if a.returnStates[i] == b.returnStates[j]:
             # same payload (stack tops are equal), must yield merged singleton
             payload = a.returnStates[i]
             # $+$ = $
             bothDollars = payload == PredictionContext.EMPTY_RETURN_STATE and \
                             a_parent is None and b_parent is None
-            ax_ax = (a_parent is not None and b_parent is not None) and a_parent==b_parent # ax+ax -> ax
+            ax_ax = (a_parent is not None and b_parent is not None) and a_parent == b_parent # ax+ax -> ax
             if bothDollars or ax_ax:
                 mergedParents[k] = a_parent # choose left
                 mergedReturnStates[k] = payload
@@ -478,7 +516,7 @@ def mergeArrays(a:ArrayPredictionContext, b:ArrayPredictionContext, rootIsWildca
                 mergedReturnStates[k] = payload
             i += 1 # hop over left one as usual
             j += 1 # but also skip one in right side since we merge
-        elif a.returnStates[i]<b.returnStates[j]: # copy a[i] to M
+        elif a.returnStates[i] < b.returnStates[j]: # copy a[i] to M
             mergedParents[k] = a_parent
             mergedReturnStates[k] = a.returnStates[i]
             i += 1
@@ -505,31 +543,32 @@ def mergeArrays(a:ArrayPredictionContext, b:ArrayPredictionContext, rootIsWildca
         if k == 1: # for just one merged element, return singleton top
             merged = SingletonPredictionContext.create(mergedParents[0], mergedReturnStates[0])
             if mergeCache is not None:
-                mergeCache[(a,b)] = merged
+                mergeCache[(a, b)] = merged
             return merged
         mergedParents = mergedParents[0:k]
         mergedReturnStates = mergedReturnStates[0:k]
 
-    merged = ArrayPredictionContext(mergedParents, mergedReturnStates)
+    # Cast is safe because we've filled in the None slots
+    merged = ArrayPredictionContext(mergedParents, mergedReturnStates)  # type: ignore[arg-type]
 
     # if we created same array as a or b, return that instead
     # TODO: track whether this is possible above during merge sort for speed
-    if merged==a:
+    if merged == a:
         if mergeCache is not None:
-            mergeCache[(a,b)] = a
+            mergeCache[(a, b)] = a
         if _trace_atn_sim: print("mergeArrays a="+str(a)+",b="+str(b)+" -> a")
         return a
-    if merged==b:
+    if merged == b:
         if mergeCache is not None:
-            mergeCache[(a,b)] = b
+            mergeCache[(a, b)] = b
         if _trace_atn_sim: print("mergeArrays a="+str(a)+",b="+str(b)+" -> b")
         return b
     combineCommonParents(mergedParents)
 
     if mergeCache is not None:
-        mergeCache[(a,b)] = merged
+        mergeCache[(a, b)] = merged
 
-    if _trace_atn_sim: print("mergeArrays a="+str(a)+",b="+str(b)+" -> "+str(M))
+    if _trace_atn_sim: print("mergeArrays a="+str(a)+",b="+str(b)+" -> "+str(merged))
 
     return merged
 
@@ -538,8 +577,8 @@ def mergeArrays(a:ArrayPredictionContext, b:ArrayPredictionContext, rootIsWildca
 # Make pass over all <em>M</em> {@code parents}; merge any {@code equals()}
 # ones.
 #/
-def combineCommonParents(parents:list):
-    uniqueParents = dict()
+def combineCommonParents(parents: list[PredictionContext | None]) -> None:
+    uniqueParents: dict[PredictionContext | None, PredictionContext | None] = dict()
 
     for p in range(0, len(parents)):
         parent = parents[p]
@@ -549,7 +588,11 @@ def combineCommonParents(parents:list):
     for p in range(0, len(parents)):
         parents[p] = uniqueParents[parents[p]]
 
-def getCachedPredictionContext(context:PredictionContext, contextCache:PredictionContextCache, visited:dict):
+def getCachedPredictionContext(
+    context: PredictionContext,
+    contextCache: PredictionContextCache,
+    visited: dict[PredictionContext, PredictionContext]
+) -> PredictionContext:
     if context.isEmpty():
         return context
     existing = visited.get(context)
@@ -560,9 +603,9 @@ def getCachedPredictionContext(context:PredictionContext, contextCache:Predictio
         visited[context] = existing
         return existing
     changed = False
-    parents = [None] * len(context)
+    parents: list[PredictionContext | None] = [None] * len(context)
     for i in range(0, len(parents)):
-        parent = getCachedPredictionContext(context.getParent(i), contextCache, visited)
+        parent = getCachedPredictionContext(context.getParent(i), contextCache, visited)  # type: ignore[arg-type]
         if changed or parent is not context.getParent(i):
             if not changed:
                 parents = [context.getParent(j) for j in range(len(context))]
@@ -573,13 +616,13 @@ def getCachedPredictionContext(context:PredictionContext, contextCache:Predictio
         visited[context] = context
         return context
 
-    updated = None
+    updated: PredictionContext | None = None
     if len(parents) == 0:
         updated = PredictionContext.EMPTY
     elif len(parents) == 1:
         updated = SingletonPredictionContext.create(parents[0], context.getReturnState(0))
     else:
-        updated = ArrayPredictionContext(parents, context.returnStates)
+        updated = ArrayPredictionContext(parents, context.returnStates)  # type: ignore[arg-type]
 
     contextCache.add(updated)
     visited[updated] = updated
@@ -611,7 +654,11 @@ def getCachedPredictionContext(context:PredictionContext, contextCache:Predictio
 #	}
 
 # ter's recursive version of Sam's getAllNodes()
-def getAllContextNodes(context:PredictionContext, nodes:list=None, visited:dict=None):
+def getAllContextNodes(
+    context: PredictionContext,
+    nodes: list[PredictionContext] | None = None,
+    visited: dict[PredictionContext, PredictionContext] | None = None
+) -> list[PredictionContext]:
     if nodes is None:
         nodes = list()
         return getAllContextNodes(context, nodes, visited)
@@ -621,9 +668,9 @@ def getAllContextNodes(context:PredictionContext, nodes:list=None, visited:dict=
     else:
         if context is None or visited.get(context, None) is not None:
             return nodes
-        visited.put(context, context)
-        nodes.add(context)
+        visited[context] = context
+        nodes.append(context)
         for i in range(0, len(context)):
-            getAllContextNodes(context.getParent(i), nodes, visited)
+            getAllContextNodes(context.getParent(i), nodes, visited)  # type: ignore[arg-type]
         return nodes
 
